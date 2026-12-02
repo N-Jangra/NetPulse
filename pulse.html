@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ubuntu Yaru & GNOME Shell — Multi-Interface Network Monitor</title>
+
+  <!-- Tailwind CSS for responsive shell & utilities -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts for authentic OS typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+
+  <style>
+    /* =========================================================================
+       GLOBAL SHELL, KEYFRAMES & SHARED INTERACTION STATES
+       ========================================================================= */
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at 18% 12%, #181c30 0%, #090b10 56%, #050608 100%);
+      color: #f4f6fb;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      overflow-x: hidden;
+    }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    .os-stage {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      width: 100%;
+      animation: stageFade 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .os-stage.is-visible {
+      display: flex;
+    }
+
+    #showcase-container.grid-mode {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+      gap: 2.25rem;
+      align-items: start;
+      max-width: 1680px;
+    }
+
+    #showcase-container.grid-mode .os-stage {
+      display: flex;
+    }
+
+    @keyframes stageFade {
+      from { opacity: 0; transform: translateY(10px) scale(0.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @keyframes spinIcon {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    @keyframes shimmerMove {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(220%); }
+    }
+
+    @keyframes soundRipple {
+      0% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.72); }
+      70% { box-shadow: 0 0 0 14px rgba(56, 189, 248, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0); }
+    }
+
+    @keyframes toastSlideIn {
+      from { opacity: 0; transform: translateX(24px) scale(0.96); }
+      to { opacity: 1; transform: translateX(0) scale(1); }
+    }
+
+    @keyframes modalPop {
+      from { opacity: 0; transform: scale(0.95); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    .is-spinning svg {
+      animation: spinIcon 0.85s linear infinite;
+    }
+
+    .is-sound-pulsing {
+      animation: soundRipple 0.75s ease-out 2;
+    }
+
+    /* Measuring shimmer bar */
+    .measure-bar {
+      position: relative;
+      height: 5px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: rgba(255, 255, 255, 0.12);
+      margin-top: 8px;
+    }
+
+    .measure-bar-fill {
+      position: absolute;
+      inset: 0;
+      width: 45%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, transparent, currentColor, transparent);
+      animation: shimmerMove 1.1s ease-in-out infinite;
+    }
+
+    /* =========================================================================
+       1. MACOS SEQUOIA (FROSTED GLASS BENTO + CIRCULAR GLASS DOCK)
+       ========================================================================= */
+    .os-stage { display: none; flex-direction: column; align-items: center; width: 100%; animation: stageFade .25s cubic-bezier(.16,1,.3,1); }
+    .os-stage.is-visible { display: flex; }
+    #showcase-container.grid-mode { display: grid; grid-template-columns: repeat(auto-fit,minmax(368px,1fr)); gap: 1.5rem; align-items: start; max-width: 900px; }
+    #showcase-container.grid-mode .os-stage { display: flex; }
+    @keyframes stageFade { from { opacity:0; transform:translateY(10px) scale(.985); } to { opacity:1; transform:translateY(0) scale(1); } }
+    @keyframes spinIcon { from { transform:rotate(0); } to { transform:rotate(360deg); } }
+    .is-spinning { animation: spinIcon .65s linear infinite; }
+    .thin-scroll::-webkit-scrollbar { width:6px; height:6px; }
+    .thin-scroll::-webkit-scrollbar-thumb { background:rgba(128,128,128,.32); border-radius:999px; }
+  </style>
+</head>
+<body class="antialiased selection:bg-sky-500/30">
+
+  <!-- =======================================================================
+       TOP NAVIGATION & NETWORK MONITOR THEMES
+       ======================================================================= -->
+  <header class="sticky top-0 z-50 backdrop-blur-xl bg-[#090b10]/85 border-b border-white/10">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-col gap-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-500 to-sky-600 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+            <svg class="w-4 h-4 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M7 17V7"></path>
+              <path d="m3 11 4-4 4 4"></path>
+              <path d="M17 7v10"></path>
+              <path d="m13 13 4 4 4-4"></path>
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-sm sm:text-base font-semibold tracking-tight text-white leading-tight">
+              Ubuntu Yaru & GNOME Shell — Multi-Interface Network Monitor
+            </h1>
+            <p class="text-[11px] text-slate-400">
+              Reference Quick Settings layout • Ubuntu Yaru and GNOME Adwaita themes
+            </p>
+          </div>
+        </div>
+
+        <!-- Live Synchronized Telemetry Pill -->
+        <div class="flex items-center gap-2.5 text-[11px] text-slate-300 bg-white/5 border border-white/10 px-3 py-1 rounded-full">
+          <span class="flex items-center gap-1.5">
+            <span id="hdr-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <strong id="hdr-lat" class="text-white">16 ms</strong>
+          </span>
+          <span class="hidden sm:inline text-white/20">|</span>
+          <span class="hidden sm:inline text-slate-400">Themes <strong class="text-white">2</strong></span>
+        </div>
+      </div>
+
+      <!-- Switcher Tabs -->
+      <nav id="theme-nav" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5" aria-label="Network monitor themes"></nav>
+    </div>
+  </header>
+
+  <!-- =======================================================================
+       MAIN INTERACTIVE SHOWCASE
+       ======================================================================= -->
+  <main class="px-4 py-8 sm:py-10 flex justify-center">
+    <div id="showcase-container" class="w-full max-w-4xl flex flex-col items-center"></div>
+  </main>
+
+  <script>
+    /* =========================================================================
+       1. SYNCHRONIZED LIVE STATE
+       ========================================================================= */
+    const state = {
+      activeView: 'yaru', // 'yaru' | 'adwaita' | 'all'
+      offline: false,
+      latency: 16,
+      routerLatency: 1,
+      interfaceName: 'Wired · enp8s0',
+      checkedText: 'checked just now',
+      downloadMbps: '38.3 Mbps',
+      measuring: false,
+      checking: false,
+    };
+
+    const THEMES = [
+      { id: 'yaru', label: 'Ubuntu Yaru', title: 'Ubuntu Yaru', desc: 'GNOME Shell multi-interface network monitor · Dark and light' },
+      { id: 'adwaita', label: 'GNOME Adwaita', title: 'GNOME Adwaita', desc: 'GNOME Shell multi-interface network monitor · Dark and light' },
+      { id: 'all', label: 'Both themes', title: '', desc: '' }
+    ];
+
+    /* =========================================================================
+       2. CRISP INLINE SVG ICON LIBRARY
+       ========================================================================= */
+    function icon(name, size = 18, sw = 2) {
+      const a = `width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"`;
+      const p = {
+        arrows: `<path d="M7 17V7"></path><path d="m3 11 4-4 4 4"></path><path d="M17 7v10"></path><path d="m13 13 4 4 4-4"></path>`,
+        offline: `<line x1="2" y1="2" x2="22" y2="22"></line><path d="M8.5 16.5a5 5 0 0 1 7 0"></path><path d="M2 8.82a15 15 0 0 1 4.17-2.65"></path><path d="M10.66 5c4.01-.36 8.14.9 11.34 3.76"></path><line x1="12" y1="20" x2="12.01" y2="20"></line>`,
+        wired: `<rect x="9" y="3" width="6" height="5" rx="1"></rect><rect x="3" y="16" width="6" height="5" rx="1"></rect><rect x="15" y="16" width="6" height="5" rx="1"></rect><path d="M12 8v4"></path><path d="M6 16v-2a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v2"></path>`,
+        download: `<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line>`,
+        radar: `<path d="M21 12a9 9 0 1 1-2.64-6.36"></path><polyline points="21 3 21 9 15 9"></polyline>`,
+        speed: `<path d="m12 14 4-4"></path><path d="M3.34 19a10 10 0 1 1 17.32 0"></path>`,
+        bell: `<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path>`,
+        close: `<line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>`
+      };
+      return `<svg ${a}>${p[name] || ''}</svg>`;
+    }
+
+    /* =======================================================================
+       YARU / ADWAITA REFERENCE PREVIEW
+       ======================================================================= */
+    function buildYaru(mode = 'dark', theme = 'yaru') {
+      const light = mode === 'light';
+      const bg = light ? '#fafafa' : '#1d1d1d';
+      const sub = light ? '#f0f0f0' : '#262626';
+      const button = light ? '#ebebeb' : '#303030';
+      const fg = light ? '#242424' : '#f6f6f6';
+      const muted = light ? '#666666' : '#9e9e9e';
+      const accent = theme === 'adwaita' ? '#3584e4' : (light ? '#d94816' : '#d34615');
+      return `
+        <div style="width:100%;max-width:368px;padding:16px;border-radius:24px;background:${bg};color:${fg};display:flex;flex-direction:column;gap:12px;box-shadow:0 14px 36px rgba(0,0,0,.35);font-family:Ubuntu,system-ui,sans-serif">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+            <div style="height:36px;padding:0 13px;border-radius:999px;background:${button};display:flex;align-items:center;gap:7px;font-size:13px"><span style="width:8px;height:8px;border-radius:50%;background:${state.offline?'#f66151':'#57e389'}"></span><strong>${state.offline?'Offline':`${state.latency} ms`}</strong><span style="color:${muted}">· 1 link</span></div>
+            <button style="width:36px;height:36px;border:0;border-radius:50%;background:${button};color:${fg};cursor:pointer">${icon('radar',16)}</button>
+          </div>
+          <div style="display:flex;justify-content:space-between;padding:0 4px;font-size:12px"><strong>${state.offline?'No internet connection':'Internet is reachable'}</strong><span style="color:${muted}">${state.checkedText}</span></div>
+          <div style="padding:4px;border:1px solid ${light?'rgba(0,0,0,.05)':'rgba(255,255,255,.04)'};border-radius:16px;background:${sub}">
+            <div style="min-height:48px;padding:6px 10px;display:flex;align-items:center;gap:10px;border-bottom:1px solid ${light?'rgba(0,0,0,.07)':'rgba(255,255,255,.07)'}">
+              <span style="width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:${accent};color:white">${icon('wired',15)}</span>
+              <div style="flex:1"><div style="font-size:13px;font-weight:500">Wired <small style="color:${accent}">Best</small></div><div style="font-size:11px;color:${muted}">${state.interfaceName}</div></div><strong style="font:12px 'Ubuntu Mono',monospace;color:${state.offline?'#f66151':'#57e389'}">${state.offline?'No net':`${state.latency} ms`} ›</strong>
+            </div>
+            <div style="min-height:48px;padding:6px 10px;display:flex;align-items:center;gap:10px">
+              <span style="width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:${button};color:${fg}">${icon('wired',15)}</span>
+              <div style="flex:1"><div style="font-size:13px;font-weight:500">Wi-Fi</div><div style="font-size:11px;color:${muted}">wlp0s20f3</div></div><strong style="font:12px 'Ubuntu Mono',monospace;color:#f6d32d">24 ms ›</strong>
+            </div>
+          </div>
+          <button style="height:52px;border:0;border-radius:999px;background:${button};color:${fg};padding:0 16px;display:flex;align-items:center;gap:11px;text-align:left;cursor:pointer"><span>${icon('download',16)}</span><span style="flex:1"><strong style="display:block;font-size:13px">Download estimate</strong><small style="color:${muted}">${state.measuring?'Measuring…':state.downloadMbps}</small></span><span style="height:52px;width:50px;margin-right:-16px;border-radius:0 999px 999px 0;background:${light?'#e2e2e2':'#383838'};display:grid;place-items:center">${icon('speed',16)}</span></button>
+        </div>`;
+    }
+
+    function buildAdwaita(mode = 'dark') {
+      return buildYaru(mode, 'adwaita');
+    }
+
+    const BUILDERS = {yaru: buildYaru, adwaita: buildAdwaita};
+
+    function renderNav() {
+      const nav = document.getElementById('theme-nav');
+      nav.innerHTML = THEMES.map(t => {
+        const active = state.activeView === t.id;
+        return `
+          <button type="button" data-nav="${t.id}"
+            class="px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap transition-all border cursor-pointer ${
+              active
+                ? 'font-semibold bg-white text-slate-950 border-white shadow-md shadow-white/10'
+                : 'font-medium bg-white/5 text-slate-300 border-white/10 hover:bg-white/10 hover:text-white'
+            }">
+            ${t.label}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderAll() {
+      const dotClass = state.offline ? 'bg-rose-500' : 'bg-emerald-400';
+      document.getElementById('hdr-dot').className = `w-2 h-2 rounded-full ${dotClass}`;
+      document.getElementById('hdr-lat').textContent = state.offline ? 'Offline' : `${state.latency} ms`;
+
+      renderNav();
+
+      const container = document.getElementById('showcase-container');
+      const isGrid = state.activeView === 'all';
+      container.classList.toggle('grid-mode', isGrid);
+
+      container.innerHTML = THEMES.filter(t => t.id !== 'all').map(t => {
+        const visible = isGrid || state.activeView === t.id;
+        return `
+          <section class="os-stage ${visible ? 'is-visible' : ''}" data-stage="${t.id}">
+            <div class="mb-3 text-center">
+              <h2 class="text-sm font-semibold text-white tracking-tight">${t.title}</h2>
+              <p class="text-[11.5px] text-slate-400 mt-0.5">${t.desc}</p>
+            </div>
+            ${visible ? (state.activeView === 'all' ? BUILDERS[t.id]('dark') + BUILDERS[t.id]('light') : BUILDERS[t.id]('dark')) : ''}
+          </section>
+        `;
+      }).join('');
+    }
+
+    function initEvents() {
+      // Theme Navigation
+      document.getElementById('theme-nav').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-nav]');
+        if (!btn) return;
+        state.activeView = btn.dataset.nav;
+        renderAll();
+      });
+
+      window.addEventListener('keydown', (e) => {
+        const map = { '1': 'yaru', '2': 'adwaita', 'g': 'all', 'G': 'all', '0': 'all' };
+        if (map[e.key]) {
+          state.activeView = map[e.key];
+          renderAll();
+        }
+      });
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initEvents();
+      renderAll();
+    });
+  </script>
+</body>
+</html>

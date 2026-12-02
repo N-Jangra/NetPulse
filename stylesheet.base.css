@@ -1,0 +1,394 @@
+/* GNOME Shell adaptation of gnome_shell_network_monitor_redesign.html. */
+.netpulse-indicator { padding: 0 5px; spacing: 5px; }
+.netpulse-indicator-dot { width: 8px; height: 8px; border-radius: 999px; background-color: #9e9e9e; }
+.netpulse-indicator-dot.online { background-color: #57e389; }
+.netpulse-indicator-dot.partial { background-color: #f6d32d; }
+.netpulse-indicator-dot.offline { background-color: #f66151; }
+.netpulse-indicator-text { max-width: 100px; font-size: 12px; line-height: 1.2em; font-weight: 500; }
+.netpulse-indicator-latency { font-size: 12px; line-height: 1.2em; font-weight: 500; }
+.netpulse-traffic-indicator { margin-left: 5px; margin-top: 2px; max-width: 175px; font-size: 12px; line-height: 1.2em; }
+.popup-menu-content.netpulse-box .netpulse-history-heading { min-height: 24px; margin: 8px 20px 0; padding: 0; }
+.popup-menu-content.netpulse-box .netpulse-history-title { color: #9e9e9e; font-size: 10px; font-weight: 700; letter-spacing: .7px; }
+.popup-menu-content.netpulse-box .netpulse-history-row { min-height: 26px; margin: 0 20px; padding: 0; }
+.popup-menu-content.netpulse-box .netpulse-history-total { min-height: 32px; }
+.popup-menu-content.netpulse-box .netpulse-history-hour { color: #bdbdbd; font-size: 11px; }
+.popup-menu-content.netpulse-box .netpulse-history-values { color: #e2e2e2; font-size: 11.5px; font-weight: 500; }
+.popup-menu-content.np-light.netpulse-box .netpulse-history-title { color: #666; }
+.popup-menu-content.np-light.netpulse-box .netpulse-history-hour { color: #666; }
+.popup-menu-content.np-light.netpulse-box .netpulse-history-values { color: #333; }
+.netpulse-menu { min-width: 368px; max-width: 368px; }
+.popup-menu-boxpointer.np-yaru, .popup-menu-boxpointer.np-adwaita { -arrow-background-color: #1d1d1d; -arrow-border-color: rgba(255,255,255,.08); -arrow-border-width: 1px; -arrow-border-radius: 24px; -arrow-base: 0; -arrow-rise: 0; }
+.popup-menu-boxpointer.np-adwaita { -arrow-background-color: #242424; -arrow-border-color: rgba(255,255,255,.09); }
+.popup-menu-content.netpulse-box { min-width: 366px; max-width: 366px; padding: 16px 0; border: 1px solid rgba(255,255,255,.08); border-radius: 24px; background-color: #1d1d1d; color: #f6f6f6; box-shadow: 0 14px 36px rgba(0,0,0,.62); font-family: Ubuntu, sans-serif; }
+.popup-menu-content.netpulse-box StLabel { color: #f6f6f6; }
+.popup-menu-content.netpulse-box .popup-menu-item { min-height: 0; margin: 0; padding: 0; border-radius: 0; background-color: transparent; }
+.popup-menu-content.netpulse-box .netpulse-top-row { margin: 0 16px; padding: 0; spacing: 0; }
+.netpulse-header-row { spacing: 8px; }
+.netpulse-refresh-button { width: 36px; height: 36px; border-radius: 999px; background-color: #303030; color: #f6f6f6; }
+.netpulse-refresh-button:hover { background-color: #3a3a3a; }
+.netpulse-refresh-button:active { background-color: #282828; }
+.netpulse-refresh-icon { icon-size: 15px; }
+.popup-menu-content.netpulse-box .netpulse-summary-row { margin: 12px 20px; padding: 0; spacing: 0; }
+.netpulse-summary-copy { spacing: 8px; }
+.netpulse-summary-title { color: #f6f6f6; font-size: 12px; font-weight: 500; }
+.netpulse-summary-time { color: #9e9e9e; font-size: 12px; }
+.popup-menu-content.netpulse-box .netpulse-list { margin: 0 16px; padding: 4px; border: 1px solid rgba(255,255,255,.04); border-radius: 16px; background-color: #262626; }
+.netpulse-list .netpulse-iface { margin: 0; padding: 0; spacing: 0; }
+.popup-menu-content.netpulse-box .netpulse-separator-row { margin: 0 10px; min-height: 1px; padding: 0; }
+.netpulse-separator { height: 1px; background-color: rgba(255,255,255,.07); }
+.netpulse-iface-toggle { min-height: 48px; padding: 6px 10px; spacing: 10px; border-radius: 12px; transition-duration: 120ms; }
+.netpulse-iface-toggle:hover { background-color: rgba(255,255,255,.055); }
+.netpulse-iface-badge { width: 32px; height: 32px; border-radius: 999px; background-color: #363636; color: #e2e2e2; }
+.netpulse-iface-badge.best { background-color: #d34615; color: #fff; }
+.netpulse-iface-badge.offline { background-color: rgba(255,255,255,.05); color: #828282; }
+.netpulse-iface-icon { icon-size: 15px; }
+.netpulse-iface-copy { spacing: 2px; }
+.netpulse-iface-copy StLabel { text-align: left; }
+.netpulse-iface-title { font-size: 13px; font-weight: 500; }
+.netpulse-iface-title.offline { color: #9e9e9e; }
+.netpulse-best-tag { padding: 1px 6px; border-radius: 999px; background-color: rgba(211,70,21,.20); color: #ff8c66; font-size: 10px; font-weight: 700; }
+.netpulse-iface-subtitle { color: #9e9e9e; font-size: 11.5px; }
+.netpulse-iface-latency { font-size: 12.5px; font-weight: 500; }
+.netpulse-ms-good { color: #57e389; }
+.netpulse-ms-warn { color: #f6d32d; }
+.netpulse-ms-bad { color: #f66151; }
+.netpulse-iface-chevron { color: #787878; transition-duration: 150ms; }
+.netpulse-iface.expanded .netpulse-iface-chevron { rotation-angle-z: 90deg; }
+.netpulse-drawer { margin: 0 6px 6px; padding: 9px 11px; spacing: 8px; border: 1px solid rgba(255,255,255,.07); border-radius: 10px; background-color: rgba(0,0,0,.24); }
+.netpulse-detail-row { spacing: 6px; }
+.netpulse-detail-label { color: #9e9e9e; font-size: 11.5px; }
+.netpulse-detail-value { font-size: 11.5px; font-weight: 500; }
+.netpulse-detail-row .netpulse-detail-value { text-align: right; }
+.netpulse-mono { font-family: "Ubuntu Mono", monospace; font-variant-numeric: tabular-nums; }
+.netpulse-drawer-footer { padding-top: 6px; border-top: 1px solid rgba(255,255,255,.07); }
+.popup-menu-content.netpulse-box .netpulse-speed-card { height: 52px; min-height: 52px; max-height: 52px; margin: 12px 16px 0; padding: 0; border: 0; border-radius: 999px; background-color: #303030; overflow: hidden; }
+.netpulse-speed-layer { height: 52px; min-height: 52px; max-height: 52px; overflow: hidden; }
+.netpulse-speed-progress-layer { height: 52px; min-height: 52px; max-height: 52px; overflow: hidden; }
+.netpulse-speed-row { height: 52px; min-height: 52px; max-height: 52px; spacing: 0; overflow: hidden; }
+.netpulse-speed-action { height: 52px; min-height: 52px; max-height: 52px; padding: 0 14px 0 16px; border-radius: 999px 0 0 999px; }
+.netpulse-speed-action-content { height: 52px; min-height: 52px; max-height: 52px; spacing: 11px; }
+.netpulse-speed-icon-slot { width: 16px; height: 26px; }
+.netpulse-speed-icon { icon-size: 16px; }
+.netpulse-speed-action:hover { background-color: #3a3a3a; }
+.netpulse-speed-action:active { background-color: #282828; }
+.netpulse-speed-copy { min-width: 0; height: 34px; min-height: 34px; max-height: 34px; spacing: 2px; }
+.netpulse-speed-title { font-size: 13px; font-weight: 500; }
+.netpulse-speed-status { color: #9e9e9e; font-size: 11.5px; }
+.netpulse-speed-cap { width: 50px; min-width: 50px; height: 52px; min-height: 52px; max-height: 52px; border-left: 1px solid #1d1d1d; border-radius: 0 999px 999px 0; background-color: #383838; color: #f6f6f6; }
+.netpulse-speed-cap:hover { background-color: #424242; }
+.netpulse-speed-cap:active { background-color: #282828; }
+.netpulse-speed-cap-icon { icon-size: 15px; }
+.netpulse-speed-progress { height: 52px; max-height: 52px; background-color: rgba(255,255,255,.14); }
+.netpulse-menu .popup-menu-item:focus { box-shadow: inset 0 0 0 2px #d34615; }
+.np-adwaita .netpulse-iface-badge { background-color: #3c3c3c; }
+.np-adwaita .netpulse-iface-badge.best { background-color: #3584e4; }
+.np-adwaita .netpulse-best-tag { background-color: rgba(53,132,228,.22); color: #78aeed; }
+.np-adwaita .netpulse-speed-progress { background-color: rgba(255,255,255,.14); }
+.np-adwaita.popup-menu-content .popup-menu-item:focus { box-shadow: inset 0 0 0 2px #3584e4; }
+.popup-menu-content.np-adwaita.netpulse-box { background-color: #242424; border-color: rgba(255,255,255,.09); }
+.np-adwaita .netpulse-speed-card,
+.np-adwaita .netpulse-refresh-button { background-color: #363636; }
+.popup-menu-content.np-adwaita.netpulse-box .netpulse-speed-card { background-color: #363636; }
+.np-adwaita .netpulse-refresh-button:hover { background-color: #424242; }
+.np-adwaita .netpulse-refresh-button:active { background-color: #2c2c2c; }
+.np-adwaita .netpulse-header-action { background-color: #363636; }
+.np-adwaita .netpulse-header-action:hover { background-color: #424242; }
+.np-adwaita .netpulse-header-action:active { background-color: #2c2c2c; }
+.np-adwaita .netpulse-list { background-color: #2e2e2e; }
+.popup-menu-content.np-adwaita.netpulse-box .netpulse-list { background-color: #2e2e2e; }
+.np-adwaita .netpulse-speed-cap { background-color: #3f3f3f; }
+.np-adwaita .netpulse-speed-cap { border-left-color: #242424; }
+.np-adwaita .netpulse-speed-cap:hover { background-color: #4a4a4a; }
+.np-adwaita .netpulse-speed-action:active, .np-adwaita .netpulse-speed-cap:active { background-color: #2c2c2c; }
+.popup-menu-boxpointer.np-light { -arrow-background-color: #fafafa; -arrow-border-color: rgba(0,0,0,.09); }
+.popup-menu-content.np-light.netpulse-box { background-color: #fafafa; border-color: rgba(0,0,0,.09); color: #242424; box-shadow: 0 14px 32px rgba(0,0,0,.14); }
+.np-light.netpulse-box StLabel { color: #242424; }
+.np-light .netpulse-speed-card { background-color: #ebebeb; }
+.popup-menu-content.np-light.netpulse-box .netpulse-speed-card { background-color: #ebebeb; }
+.np-light .netpulse-refresh-button { background-color: #ebebeb; color: #242424; }
+.np-light .netpulse-refresh-button:hover { background-color: #e0e0e0; }
+.np-light .netpulse-refresh-button:active { background-color: #d5d5d5; }
+.np-light .netpulse-summary-time, .np-light .netpulse-iface-subtitle, .np-light .netpulse-detail-label { color: #666; }
+.np-light .netpulse-list { background-color: #f0f0f0; border-color: rgba(0,0,0,.05); }
+.popup-menu-content.np-light.netpulse-box .netpulse-list { background-color: #f0f0f0; border-color: rgba(0,0,0,.05); }
+.np-light .netpulse-iface-toggle:hover, .np-light .netpulse-speed-action:hover { background-color: rgba(0,0,0,.045); }
+.np-light .netpulse-separator { background-color: rgba(0,0,0,.07); }
+.np-light .netpulse-drawer { background-color: rgba(255,255,255,.78); border-color: rgba(0,0,0,.07); }
+.np-light .netpulse-drawer-footer { border-color: rgba(0,0,0,.07); }
+.np-light .netpulse-summary-title, .np-light .netpulse-iface-title, .np-light .netpulse-detail-value { color: #242424; }
+.np-light .netpulse-iface-title.offline { color: #666; }
+.np-light .netpulse-best-tag { background-color: rgba(217,72,22,.13); color: #c23c0e; }
+.np-light .netpulse-speed-status { color: #666; }
+.np-light .netpulse-speed-cap { background-color: #e2e2e2; border-color: #fafafa; color: #242424; }
+.np-light .netpulse-speed-cap:hover { background-color: #d8d8d8; }
+.np-light.np-adwaita .netpulse-speed-cap:hover { background-color: #d6d6d6; }
+.np-light .netpulse-speed-action:active, .np-light .netpulse-speed-cap:active { background-color: #d5d5d5; }
+.np-light .netpulse-ms-good { color: #26a269; }
+.np-light .netpulse-ms-warn { color: #b57c00; }
+.np-light .netpulse-ms-bad { color: #e01b24; }
+
+.np-light .netpulse-iface-badge { background-color: #e2e2e2; color: #3a3a3a; }
+.np-light .netpulse-iface-badge.best { background-color: #d94816; color: #fff; }
+.np-light .netpulse-iface-badge.offline { background-color: rgba(0,0,0,.05); color: #8c8c8c; }
+.np-light .netpulse-speed-progress { background-color: rgba(255,255,255,.14); }
+.np-light.np-adwaita .netpulse-best-tag { background-color: rgba(53,132,228,.14); color: #1c71d8; }
+.np-light.np-adwaita .netpulse-iface-badge { background-color: #e1e1e1; }
+.np-light.np-adwaita .netpulse-iface-badge.best { background-color: #3584e4; }
+.np-light.np-adwaita .netpulse-speed-progress { background-color: rgba(255,255,255,.14); }
+.np-light.np-adwaita .netpulse-speed-card { background-color: #ebebeb; }
+.np-light.np-adwaita .netpulse-speed-cap { background-color: #e2e2e2; }
+.netpulse-header-action { width: 36px; height: 36px; border-radius: 999px; background-color: #303030; }
+.netpulse-header-action:hover { background-color: #3a3a3a; }
+.netpulse-header-action.active { background-color: #d34615; color: #fff; }
+.netpulse-header-action.active:hover { background-color: #de5a2b; }
+.np-light .netpulse-header-action { background-color: #ebebeb; color: #242424; }
+.np-light .netpulse-header-action:hover { background-color: #e0e0e0; }
+.np-light .netpulse-header-action:active { background-color: #d5d5d5; }
+.np-light .netpulse-header-action.active { background-color: #d94816; color: #fff; }
+.np-light .netpulse-header-action.active:hover { background-color: #e35726; }
+.np-adwaita .netpulse-header-action.active { background-color: #3584e4; color: #fff; }
+.np-adwaita .netpulse-header-action.active:hover { background-color: #4992ea; }
+.np-light.np-adwaita .netpulse-header-action.active { background-color: #3584e4; color: #fff; }
+.netpulse-header-actions { spacing: 6px; }
+.netpulse-drawer-action { padding: 3px 9px; border-radius: 999px; background-color: #303030; color: #f6f6f6; font-size: 11px; font-weight: 500; }
+.netpulse-drawer-action:hover { background-color: #3a3a3a; }
+.netpulse-drawer-action:insensitive { color: #787878; }
+.np-adwaita .netpulse-drawer-action { background-color: #363636; }
+.np-adwaita .netpulse-drawer-action:hover { background-color: #424242; }
+.np-light .netpulse-drawer-action { background-color: #ebebeb; color: #242424; }
+.np-light .netpulse-drawer-action:hover { background-color: #e0e0e0; }
+.np-light .netpulse-drawer-action:insensitive { color: #888; }
+.netpulse-iface.expanded { background-color: rgba(255,255,255,.035); }
+.netpulse-detail-grid { spacing: 6px; }
+.netpulse-detail-grid-row { spacing: 12px; }
+.netpulse-detail-grid-row .netpulse-detail-row { min-width: 0; }
+.netpulse-detail-good { color: #57e389; }
+.netpulse-detail-bad { color: #f66151; }
+.np-light .netpulse-iface.expanded { background-color: rgba(0,0,0,.03); }
+.np-light .netpulse-detail-good { color: #26a269; }
+.np-light .netpulse-detail-bad { color: #e01b24; }
+.netpulse-iface-title-row { spacing: 6px; }
+.netpulse-iface-right { spacing: 6px; }
+.netpulse-iface-row-content { spacing: 10px; }
+.popup-menu-content.netpulse-box .netpulse-speed-card.measuring { background-color: #d34615; }
+.popup-menu-content.netpulse-box .netpulse-speed-card.measuring .netpulse-speed-action:hover { background-color: rgba(255,255,255,.06); }
+.popup-menu-content.netpulse-box .netpulse-speed-card.measuring .netpulse-speed-title,
+.popup-menu-content.netpulse-box .netpulse-speed-card.measuring .netpulse-speed-icon { color: #fff; }
+.popup-menu-content.netpulse-box .netpulse-speed-card.measuring .netpulse-speed-status { color: rgba(255,255,255,.88); }
+.popup-menu-content.netpulse-box .netpulse-speed-card.measuring .netpulse-speed-cap { background-color: #de5a2b; border-left-color: #1d1d1d; color: #fff; }
+.popup-menu-content.np-adwaita.netpulse-box .netpulse-speed-card.measuring { background-color: #3584e4; }
+.popup-menu-content.np-adwaita.netpulse-box .netpulse-speed-card.measuring .netpulse-speed-cap { background-color: #4992ea; border-left-color: #242424; }
+.popup-menu-content.np-light.netpulse-box .netpulse-speed-card.measuring { background-color: #d94816; }
+.popup-menu-content.np-light.netpulse-box .netpulse-speed-card.measuring .netpulse-speed-cap { background-color: #e35726; border-left-color: #fafafa; }
+.popup-menu-content.np-light.np-adwaita.netpulse-box .netpulse-speed-card.measuring { background-color: #3584e4; }
+.popup-menu-content.np-light.np-adwaita.netpulse-box .netpulse-speed-card.measuring .netpulse-speed-cap { background-color: #4992ea; }
+
+/* ---- Exact redesign layout: standalone pills, separate submenu card, traffic card ---- */
+.popup-menu-content.netpulse-box .netpulse-list { margin: 12px 16px 0; padding: 0; border: 0; border-radius: 0; background-color: transparent; spacing: 8px; }
+.popup-menu-content.netpulse-box .netpulse-top-row { margin: 0 16px; }
+.netpulse-iface-toggle { min-height: 52px; padding: 8px 12px 8px 10px; border-radius: 18px; background-color: #303030; }
+.netpulse-iface-toggle:hover { background-color: #3a3a3a; }
+.netpulse-iface-toggle:active { background-color: #282828; }
+.netpulse-iface.expanded { background-color: transparent; }
+.netpulse-list .netpulse-iface { margin: 0 0 8px; }
+.netpulse-iface-copy { spacing: 2px; }
+.netpulse-iface-title { font-size: 13.5px; font-weight: 500; }
+.netpulse-iface-subtitle { font-size: 12px; }
+.netpulse-iface-latency { font-size: 13px; }
+.netpulse-iface-badge.best { background-color: #d34615; color: #fff; }
+.netpulse-best-tag { padding: 1px 7px; font-size: 10.5px; font-weight: 500; }
+.netpulse-drawer { margin: 8px 0 0; padding: 14px 16px; spacing: 12px; border: 1px solid rgba(255,255,255,.07); border-radius: 20px; background-color: #2e2e2e; box-shadow: 0 6px 20px rgba(0,0,0,.34); }
+.netpulse-drawer-head { spacing: 12px; }
+.netpulse-drawer-badge { width: 36px; height: 36px; border-radius: 999px; background-color: #d34615; color: #fff; }
+.netpulse-drawer-badge.offline { background-color: #3d3d3d; color: #a2a2a2; }
+.netpulse-drawer-title { font-size: 15px; font-weight: 500; }
+.netpulse-drawer-status { font-size: 12.5px; font-weight: 500; }
+.netpulse-detail-grid { spacing: 0; padding-top: 4px; border-top: 1px solid rgba(255,255,255,.09); }
+.netpulse-detail-line { padding: 7px 2px; spacing: 16px; border-top: 1px solid rgba(255,255,255,.05); }
+.netpulse-detail-line.first { border-top: 0; }
+.netpulse-detail-label { color: #a2a2a2; font-size: 12.5px; }
+.netpulse-detail-value { font-size: 12.5px; font-weight: 500; }
+.netpulse-detail-warn { color: #f6d32d; }
+.popup-menu-content.netpulse-box .netpulse-history-row.netpulse-traffic-card { min-height: 0; margin: 12px 16px 0; padding: 12px 14px; border: 1px solid rgba(255,255,255,.05); border-radius: 18px; background-color: #262626; }
+.netpulse-traffic-inner { spacing: 10px; }
+.popup-menu-content.netpulse-box .netpulse-traffic-inner .netpulse-history-title { color: #a2a2a2; font-size: 12px; font-weight: 500; letter-spacing: 0; }
+.netpulse-traffic-row { spacing: 12px; }
+.netpulse-traffic-stat { spacing: 9px; }
+.netpulse-traffic-chip { width: 28px; height: 28px; border-radius: 999px; background-color: #303030; }
+.netpulse-traffic-icon.rx { color: #57e389; }
+.netpulse-traffic-icon.tx { color: #ff9470; }
+.netpulse-traffic-copy { spacing: 1px; }
+.popup-menu-content.netpulse-box .netpulse-traffic-copy .netpulse-history-values { font-size: 13.5px; font-weight: 500; }
+.popup-menu-content.netpulse-box .netpulse-traffic-copy .netpulse-history-hour { color: #a2a2a2; font-size: 11.5px; }
+.popup-menu-content.netpulse-box .netpulse-speed-card { margin: 12px 16px 0; }
+
+/* light */
+.np-light .netpulse-iface-toggle { background-color: #ebebeb; }
+.np-light .netpulse-iface-toggle:hover { background-color: #e0e0e0; }
+.np-light .netpulse-iface-toggle:active { background-color: #d5d5d5; }
+.popup-menu-content.np-light.netpulse-box .netpulse-list { background-color: transparent; border: 0; }
+.np-light .netpulse-drawer { background-color: #fff; border-color: rgba(0,0,0,.08); box-shadow: 0 6px 18px rgba(0,0,0,.08); }
+.np-light .netpulse-drawer-badge { background-color: #d94816; }
+.np-light .netpulse-drawer-badge.offline { background-color: #dedede; color: #666; }
+.np-light .netpulse-detail-grid { border-top-color: rgba(0,0,0,.08); }
+.np-light .netpulse-detail-line { border-top-color: rgba(0,0,0,.05); }
+.np-light .netpulse-detail-label { color: #666; }
+.np-light .netpulse-detail-warn { color: #b57c00; }
+.popup-menu-content.np-light.netpulse-box .netpulse-history-row.netpulse-traffic-card { background-color: #f0f0f0; border-color: rgba(0,0,0,.05); }
+.np-light .netpulse-traffic-chip { background-color: #ebebeb; }
+.np-light .netpulse-traffic-icon.rx { color: #26a269; }
+.np-light .netpulse-traffic-icon.tx { color: #c23c0e; }
+.popup-menu-content.np-light.netpulse-box .netpulse-traffic-inner .netpulse-history-title,
+.popup-menu-content.np-light.netpulse-box .netpulse-traffic-copy .netpulse-history-hour { color: #666; }
+.popup-menu-content.np-light.netpulse-box .netpulse-traffic-copy .netpulse-history-values { color: #242424; }
+
+/* adwaita */
+.np-adwaita .netpulse-iface-toggle { background-color: #363636; }
+.np-adwaita .netpulse-iface-toggle:hover { background-color: #424242; }
+.np-adwaita .netpulse-drawer { background-color: #353535; }
+.np-adwaita .netpulse-drawer-badge { background-color: #3584e4; }
+.popup-menu-content.np-adwaita.netpulse-box .netpulse-list { background-color: transparent; }
+.popup-menu-content.np-adwaita.netpulse-box .netpulse-history-row.netpulse-traffic-card { background-color: #2e2e2e; }
+.np-adwaita .netpulse-traffic-chip { background-color: #363636; }
+.np-adwaita .netpulse-traffic-icon.tx { color: #78aeed; }
+.np-light.np-adwaita .netpulse-iface-toggle { background-color: #ebebeb; }
+.np-light.np-adwaita .netpulse-drawer { background-color: #fff; }
+.np-light.np-adwaita .netpulse-drawer-badge { background-color: #3584e4; }
+.popup-menu-content.np-light.np-adwaita.netpulse-box .netpulse-history-row.netpulse-traffic-card { background-color: #f0f0f0; }
+.np-light.np-adwaita .netpulse-traffic-icon.tx { color: #1c71d8; }
+
+/* Measuring state: opaque, warm-white subtitle (no blue cast) in every theme */
+.popup-menu-content.netpulse-box .netpulse-speed-card.measuring .netpulse-speed-status,
+.popup-menu-content.np-light.netpulse-box .netpulse-speed-card.measuring .netpulse-speed-status,
+.popup-menu-content.np-adwaita.netpulse-box .netpulse-speed-card.measuring .netpulse-speed-status { color: #ffeee6; }
+.popup-menu-content.np-adwaita.netpulse-box .netpulse-speed-card.measuring .netpulse-speed-status { color: #eaf2fd; }
+
+/* Soft, system-style popup shadow (matches GNOME Shell menus / Quick Settings) */
+.popup-menu-content.netpulse-box { box-shadow: 0 5px 10px 0 rgba(0,0,0,.2); border-color: rgba(255,255,255,.1); }
+.popup-menu-content.np-light.netpulse-box { box-shadow: 0 5px 10px 0 rgba(0,0,0,.12); border-color: rgba(0,0,0,.1); }
+.popup-menu-content.netpulse-box .netpulse-drawer { box-shadow: none; }
+.np-light .netpulse-drawer { box-shadow: none; }
+
+/* Speed pill: keep the progress fill and layers inside the rounded capsule */
+.netpulse-speed-progress { border-radius: 999px 0 0 999px; }
+.popup-menu-content.netpulse-box .netpulse-speed-card.measuring { border-radius: 999px; }
+.netpulse-speed-layer, .netpulse-speed-progress-layer, .netpulse-speed-row { border-radius: 999px; }
+.netpulse-speed-card.measuring .netpulse-speed-action { border-radius: 999px 0 0 999px; }
+.netpulse-speed-progress { border-radius: 999px 0 0 999px; }
+.netpulse-speed-card.measuring .netpulse-speed-cap { border-radius: 0 999px 999px 0; }
+.popup-menu-content.np-light .popup-menu-content.np-light .netpulse-speed-panel { margin: 8px 16px 0; padding: 12px 14px; border-radius: 18px; background-color: #2a2a2a; spacing: 12px; }
+.netpulse-speed-result { spacing: 6px; }
+.netpulse-speed-result-name { color: #9e9e9e; font-size: 11px; }
+.netpulse-speed-stats { spacing: 10px; }
+.netpulse-speed-stat-value { font-size: 20px; font-weight: 700; color: #f6f6f6; }
+.netpulse-speed-stat-unit { font-size: 11px; color: #9e9e9e; padding-bottom: 3px; }
+.netpulse-speed-stat-caption { font-size: 11px; color: #9e9e9e; }
+.netpulse-speed-result-error { font-size: 11px; color: #e5a50a; }
+.netpulse-speed-chips { spacing: 8px; }
+.netpulse-speed-chip { padding: 4px 14px; border-radius: 999px; background-color: #383838; color: #f6f6f6; font-size: 12px; }
+.netpulse-speed-chip:hover { background-color: #424242; }
+.netpulse-speed-chip.selected { background-color: #3584e4; color: #fff; }
+.popup-menu-content.np-light .netpulse-speed-panel { background-color: #ececec; }
+.popup-menu-content.np-light .netpulse-speed-stat-value { color: #1f1f1f; }
+.popup-menu-content.np-light .netpulse-speed-chip { background-color: #dcdcdc; color: #222; }
+.popup-menu-content.np-light .netpulse-speed-chip.selected { background-color: #3584e4; color: #fff; }
+.netpulse-speed-dial-head { spacing: 8px; }
+.netpulse-speed-foot { border-top: 1px solid rgba(255,255,255,.09); padding-top: 10px; }
+.netpulse-speed-foot-cell { spacing: 2px; }
+.netpulse-speed-foot-value { font-size: 21px; color: #f6f6f6; }
+.netpulse-speed-rows { spacing: 2px; border-top: 1px solid rgba(255,255,255,.09); padding-top: 8px; }
+.netpulse-speed-row-item { padding: 6px 8px; border-radius: 12px; color: #a2a2a2; font-size: 12px; }
+.netpulse-speed-row-item:hover, .netpulse-speed-row-item.active { background-color: #303030; color: #f6f6f6; }
+.netpulse-speed-row-values { color: #f6f6f6; }
+.np-adwaita .netpulse-speed-panel { background-color: #2e2e2e; }
+.np-adwaita .netpulse-speed-chip { background-color: #363636; }
+.np-adwaita .netpulse-speed-chip.selected { background-color: #3584e4; }
+.np-yaru .netpulse-speed-chip.selected { background-color: #d34615; }
+.np-yaru .netpulse-speed-panel { background-color: #262626; }
+.np-light .netpulse-speed-foot, .np-light .netpulse-speed-rows { border-top-color: rgba(0,0,0,.08); }
+.np-light .netpulse-speed-foot-value, .np-light .netpulse-speed-row-values { color: #242424; }
+.np-light .netpulse-speed-row-item { color: #666; }
+.np-light .netpulse-speed-row-item:hover, .np-light .netpulse-speed-row-item.active { background-color: #e6e6e6; color: #242424; }
+.np-light.np-yaru .netpulse-speed-panel, .np-light.np-adwaita .netpulse-speed-panel { background-color: #f0f0f0; }
+.np-light.np-yaru .netpulse-speed-chip.selected { background-color: #d94816; }
+.netpulse-traffic-pill { height: 36px; padding: 0 12px; border-radius: 999px; background-color: #303030; spacing: 8px; }
+.netpulse-pill-value { font-size: 12.5px; font-weight: 500; color: #f6f6f6; }
+.netpulse-pill-sep { background-color: rgba(255,255,255,.09); }
+.np-light .netpulse-traffic-pill { background-color: #ebebeb; }
+.np-light .netpulse-pill-value { color: #242424; }
+.np-light .netpulse-pill-sep { background-color: rgba(0,0,0,.08); }
+.popup-menu-content.netpulse-box .netpulse-speed-holder { padding: 0; margin: 12px 16px 0; spacing: 0; }
+.popup-menu-content.netpulse-box .netpulse-speed-holder .netpulse-speed-panel { margin: 0; border: 1px solid rgba(255,255,255,.05); border-radius: 18px; padding: 12px 14px; }
+.np-light .netpulse-speed-panel { border-color: rgba(0,0,0,.05); }
+.netpulse-speed-foot-cell { padding: 2px 8px; }
+.netpulse-speed-foot-cell.first { border-right: 1px solid rgba(255,255,255,.09); }
+.np-light .netpulse-speed-foot-cell.first { border-right-color: rgba(0,0,0,.08); }
+.netpulse-iface-latency.netpulse-ms-good { color: #57e389; }
+.netpulse-iface-latency.netpulse-ms-warn { color: #f6d32d; }
+.netpulse-iface-latency.netpulse-ms-bad { color: #f66151; }
+.np-light .netpulse-iface-latency.netpulse-ms-good { color: #26a269; }
+.np-light .netpulse-iface-latency.netpulse-ms-warn { color: #b57c00; }
+.np-light .netpulse-iface-latency.netpulse-ms-bad { color: #e01b24; }
+.netpulse-traffic-pill-box { spacing: 8px; }
+.netpulse-traffic-pill:hover { background-color: #3a3a3a; }
+.netpulse-traffic-pill.active { background-color: #d34615; }
+.netpulse-traffic-pill.active .netpulse-pill-value { color: #fff; }
+.np-adwaita .netpulse-traffic-pill.active, .np-adwaita .netpulse-header-action.active { background-color: #3584e4; }
+.netpulse-card-title { font-size: 14px; font-weight: 500; color: #f6f6f6; }
+.np-light .netpulse-card-title { color: #242424; }
+.netpulse-link-btn { font-size: 11.5px; color: #a2a2a2; padding: 2px 6px; border-radius: 8px; }
+.netpulse-link-btn:hover { background-color: #303030; color: #f6f6f6; }
+.netpulse-setting-group { spacing: 6px; }
+.netpulse-settings-card { spacing: 12px; }
+.netpulse-segment { padding: 3px; border-radius: 999px; background-color: #262626; spacing: 4px; }
+.netpulse-segment-btn { height: 30px; border-radius: 999px; font-size: 12px; font-weight: 500; color: #a2a2a2; text-align: center; }
+.netpulse-segment-btn:hover { color: #f6f6f6; }
+.netpulse-segment-btn.active { background-color: #d34615; color: #fff; }
+.np-adwaita .netpulse-segment { background-color: #2e2e2e; }
+.np-adwaita .netpulse-segment-btn.active { background-color: #3584e4; }
+.np-light .netpulse-segment { background-color: #f0f0f0; }
+.np-light .netpulse-segment-btn { color: #666; }
+.np-light .netpulse-segment-btn:hover { color: #242424; }
+.np-light.np-yaru .netpulse-segment-btn.active { background-color: #d94816; color: #fff; }
+.np-light.np-adwaita .netpulse-segment-btn.active { background-color: #3584e4; color: #fff; }
+.netpulse-usage-view { spacing: 10px; }
+.netpulse-mini-btn { width: 30px; height: 30px; border-radius: 999px; background-color: #303030; color: #f6f6f6; margin-left: 6px; }
+.netpulse-mini-btn:hover { background-color: #3a3a3a; }
+.netpulse-mini-btn.destructive { color: #f66151; }
+.netpulse-mini-btn.destructive:hover { background-color: rgba(246,97,81,.16); }
+.np-light .netpulse-mini-btn { background-color: #ebebeb; color: #242424; }
+.netpulse-confirm-bar { padding: 10px 12px; border-radius: 14px; background-color: rgba(246,97,81,.12); border: 1px solid rgba(246,97,81,.28); spacing: 8px; font-size: 12px; font-weight: 500; }
+.netpulse-confirm-btn { height: 26px; padding: 0 10px; border-radius: 999px; background-color: #303030; color: #f6f6f6; font-size: 11.5px; }
+.netpulse-confirm-btn.danger { background-color: #f66151; color: #fff; }
+.netpulse-usage-card { padding: 12px 14px; border-radius: 18px; background-color: #262626; border: 1px solid rgba(255,255,255,.05); spacing: 10px; }
+.netpulse-hours { padding: 0; spacing: 0; }
+.netpulse-hour-row { padding: 10px 14px; spacing: 5px; border-top: 1px solid rgba(255,255,255,.09); }
+.netpulse-hour-row:first-child { border-top-width: 0; }
+.netpulse-hour-range { font-size: 13px; font-weight: 500; color: #f6f6f6; }
+.netpulse-hour-rx { font-size: 11.5px; color: #f6f6f6; }
+.netpulse-hour-tx { font-size: 11.5px; color: #a2a2a2; }
+.netpulse-usage-total { font-size: 12px; color: #f6f6f6; }
+.netpulse-split-bar, .netpulse-hour-track { height: 6px; border-radius: 999px; background-color: #303030; spacing: 2px; }
+.netpulse-hour-track { height: 4px; }
+.netpulse-split-rx { background-color: #57e389; border-radius: 999px; }
+.netpulse-split-tx { background-color: #d34615; border-radius: 999px; }
+.np-adwaita .netpulse-split-tx { background-color: #3584e4; }
+.netpulse-empty { text-align: center; padding: 14px 0 0; }
+.np-light .netpulse-usage-card { background-color: #f0f0f0; border-color: rgba(0,0,0,.05); }
+.np-light .netpulse-hour-row { border-top-color: rgba(0,0,0,.08); }
+.np-light .netpulse-hour-range, .np-light .netpulse-hour-rx, .np-light .netpulse-usage-total { color: #242424; }
+.np-light .netpulse-hour-tx { color: #666; }
+.np-light .netpulse-split-bar, .np-light .netpulse-hour-track { background-color: #ebebeb; }
+.netpulse-speed-holder .netpulse-speed-chips { spacing: 8px; padding: 2px 0; }
+.netpulse-hours-scroll { border-radius: 18px; }
+.netpulse-hours-scroll StScrollBar { width: 8px; padding: 6px 2px; }
+.netpulse-hours-scroll StScrollBar StButton#vhandle { background-color: rgba(255,255,255,.35); border-radius: 999px; }
+.netpulse-hours-scroll StScrollBar StButton#vhandle:hover { background-color: rgba(255,255,255,.55); }
+.np-light .netpulse-hours-scroll StScrollBar StButton#vhandle { background-color: rgba(0,0,0,.3); }
+.netpulse-hours { padding: 0; spacing: 0; overflow: hidden; }
+.netpulse-hours-list { spacing: 0; }
+.netpulse-hours-scroll { border-radius: 0; }
+.netpulse-hours-scroll StScrollBar { width: 6px; padding: 8px 3px 8px 0; }
+.netpulse-hour-row { padding: 9px 12px 9px 14px; }
+.netpulse-hour-range { font-size: 12.5px; }
+.netpulse-hour-rx, .netpulse-hour-tx { font-size: 11px; }
