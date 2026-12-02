@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.netpulse" path="/org/gnome/shell/extensions/netpulse/">
+    <key name="router-host" type="s"><default>''</default><summary>Manual router host used when automatic gateway selection is disabled</summary></key>
+    <key name="router-port" type="u"><default>80</default><range min="1" max="65535"/><summary>Router TCP port</summary></key>
+    <key name="internet-host" type="s"><default>'1.1.1.1'</default><summary>Internet IPv4 host</summary></key>
+    <key name="internet-port" type="u"><default>443</default><range min="1" max="65535"/><summary>Internet TCP port</summary></key>
+    <key name="network-interface" type="s"><default>'all'</default><summary>Interface selection or all active interfaces</summary></key>
+    <key name="router-use-gateway" type="b"><default>true</default><summary>Use each interface gateway as its router target</summary></key>
+    <key name="interval-seconds" type="u"><default>10</default><range min="2" max="3600"/><summary>Check interval in seconds</summary></key>
+    <key name="failure-threshold" type="u"><default>3</default><range min="1" max="20"/><summary>Failures required to report an outage</summary></key>
+    <key name="offline-since" type="x"><default>0</default><summary>Start time of the current period without internet</summary></key>
+    <key name="indicator-position" type="s">
+      <default>'after-activities'</default>
+      <choices><choice value="before-activities"/><choice value="after-activities"/><choice value="before-calendar"/><choice value="after-calendar"/><choice value="before-quick-settings"/></choices>
+      <summary>Position NetPulse beside Activities, the calendar, or Quick Settings</summary>
+    </key>
+    <key name="indicator-display" type="s">
+      <default>'both'</default>
+      <choices><choice value="dot"/><choice value="text"/><choice value="both"/></choices>
+      <summary>Show a dot, text, or both in the panel</summary>
+    </key>
+    <key name="indicator-text" type="s"><default>'Net'</default><summary>Text shown in the panel indicator</summary></key>
+    <key name="indicator-show-latency" type="b"><default>false</default><summary>Show internet latency in the panel indicator</summary></key>
+    <key name="indicator-font-family" type="s"><default>'system'</default><summary>Panel indicator font family</summary></key>
+    <key name="indicator-font-bold" type="b"><default>false</default><summary>Use bold panel indicator text</summary></key>
+    <key name="indicator-font-size" type="u"><default>13</default><range min="8" max="24"/><summary>Panel indicator font size</summary></key>
+    <key name="traffic-visible" type="b"><default>false</default><summary>Show live traffic rates in the panel</summary></key>
+    <key name="traffic-direction" type="s">
+      <default>'both'</default>
+      <choices><choice value="inbound"/><choice value="outbound"/><choice value="both"/><choice value="total"/><choice value="both-total"/></choices>
+      <summary>Traffic direction shown in the panel</summary>
+    </key>
+    <key name="traffic-presentation" type="s">
+      <default>'text'</default>
+      <choices><choice value="text"/><choice value="icons"/><choice value="both"/></choices>
+      <summary>Traffic rate label presentation</summary>
+    </key>
+    <key name="traffic-font-family" type="s"><default>'system'</default><summary>Top-bar traffic font</summary></key>
+    <key name="traffic-font-bold" type="b"><default>false</default><summary>Use bold top-bar traffic text</summary></key>
+    <key name="traffic-font-size" type="u"><default>11</default><range min="8" max="20"/><summary>Top-bar traffic font size</summary></key>
+    <key name="traffic-units" type="s">
+      <default>'auto'</default>
+      <choices><choice value="auto"/><choice value="B/s"/><choice value="KB/s"/><choice value="MB/s"/><choice value="GB/s"/><choice value="TB/s"/></choices>
+      <summary>Traffic rate units</summary>
+    </key>
+    <key name="traffic-interval-seconds" type="u"><default>2</default><range min="1" max="60"/><summary>Traffic sampling interval in seconds</summary></key>
+    <key name="history-enabled" type="b"><default>false</default><summary>Record hourly traffic history locally</summary></key>
+    <key name="history-retention-days" type="u"><default>30</default><range min="1" max="365"/><summary>Days to retain hourly traffic history</summary></key>
+    <key name="history-timezone" type="s"><default>'system'</default><summary>Timezone used to group and display hourly traffic history</summary></key>
+    <key name="history-invalid-rows" type="u"><default>0</default><summary>Malformed traffic history rows skipped during the last read</summary></key>
+    <key name="history-clear-token" type="x"><default>0</default><summary>Changed by preferences to tell the extension to discard its in-memory traffic history</summary></key>
+    <key name="notifications" type="b"><default>true</default><summary>Show desktop notifications</summary></key>
+    <key name="sound-alerts" type="b"><default>true</default><summary>Play sound on connectivity changes</summary></key>
+    <key name="sound-duration-seconds" type="u"><default>5</default><range min="1" max="60"/><summary>Maximum time to play each alert sound</summary></key>
+    <key name="alert-recovery" type="b"><default>true</default><summary>Alert when connectivity returns</summary></key>
+    <key name="notify-internet-down" type="b"><default>true</default><summary>Notify when internet access is lost</summary></key>
+    <key name="notify-internet-up" type="b"><default>true</default><summary>Notify when internet access returns</summary></key>
+    <key name="sound-internet-down" type="b"><default>true</default><summary>Play a sound when internet access is lost</summary></key>
+    <key name="sound-internet-up" type="b"><default>true</default><summary>Play a sound when internet access returns</summary></key>
+    <key name="notify-on-start" type="b"><default>false</default><summary>Notify when monitoring starts</summary></key>
+    <key name="sound-file" type="s"><default>'/usr/share/sounds/freedesktop/stereo/alarm-clock-elapsed.oga'</default><summary>Sound file path</summary></key>
+    <key name="sound-file-down" type="s"><default>''</default><summary>Optional sound file for internet loss</summary></key>
+    <key name="sound-file-up" type="s"><default>''</default><summary>Optional sound file for internet recovery</summary></key>
+    <key name="speed-test-interface" type="s"><default>''</default><summary>Interface for speed test (empty = best latency)</summary></key>
+    <key name="speed-test-upload-url" type="s"><default>'https://speed.cloudflare.com/__up'</default><summary>Upload endpoint for the speed test</summary></key>
+    <key name="speed-test-url" type="s"><default>'https://speed.cloudflare.com/__down?bytes=50000000'</default><summary>Direct download URL used for throughput estimate</summary></key>
+    <key name="speed-style" type="s">
+      <default>'google'</default>
+      <choices><choice value="compact"/><choice value="gauge"/><choice value="google"/></choices>
+      <summary>Speed test result style: compact, Ookla-style dial, or Google-style arc</summary>
+    </key>
+    <key name="prefs-open-page" type="s"><default>''</default><summary>Settings page to open next (internal)</summary></key>
+    <key name="speed-unit" type="s">
+      <default>'auto'</default>
+      <choices><choice value="auto"/><choice value="kbit"/><choice value="kbyte"/><choice value="mbit"/><choice value="mbyte"/><choice value="gbit"/><choice value="gbyte"/></choices>
+      <summary>Unit for speed test results</summary>
+    </key>
+    <key name="speed-history-enabled" type="b"><default>true</default><summary>Save speed test results</summary></key>
+    <key name="speed-history-retention-days" type="u"><default>90</default><range min="1" max="365"/><summary>Days to keep speed test history</summary></key>
+    <key name="skin" type="s">
+      <default>'yaru'</default>
+      <choices><choice value="yaru"/><choice value="adwaita"/></choices>
+      <summary>Menu theme: yaru or adwaita</summary>
+    </key>
+    <key name="color-scheme" type="s">
+      <default>'system'</default>
+      <choices><choice value="system"/><choice value="dark"/><choice value="light"/></choices>
+      <summary>Color scheme: system, dark, or light</summary>
+    </key>
+  </schema>
+</schemalist>
