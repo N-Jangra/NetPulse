@@ -110,4 +110,4 @@ After changing JavaScript, disable and enable the extension or reload the Shell 
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+See [LICENSE](LICENSE).
