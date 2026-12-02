@@ -1,0 +1,8 @@
+{
+  "uuid": "netpulse@local",
+  "name": "NetPulse",
+  "description": "Monitor router and internet reachability, latency, and download speed.",
+  "settings-schema": "org.gnome.shell.extensions.netpulse",
+  "shell-version": ["45", "46"],
+  "version": 5
+}

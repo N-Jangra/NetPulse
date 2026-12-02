@@ -1,0 +1,13 @@
+{
+  "name": "netpulse-extension",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node test/run.js",
+    "check": "./scripts/check.sh",
+    "shell-smoke": "./test/shell-layout-smoke.sh"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
