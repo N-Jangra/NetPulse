@@ -2706,6 +2706,7 @@ export default class NetPulseExtension extends Extension {
         this._checkSource = 0;
         if (this._settingsChanged)
             this._settings.disconnect(this._settingsChanged);
+        this._settingsChanged = 0;
         for (const cancellable of this._cancellables)
             cancellable.cancel();
         this._cancellables.clear();
@@ -2722,6 +2723,7 @@ export default class NetPulseExtension extends Extension {
                 if (this._nmClient)
                     GObject.signal_handler_disconnect(this._nmClient, id);
         }
+        this._nmSignals = null;
         for (const p of this._speedProcs ?? [])
             p.force_exit();
         this._indicator?.destroy();
