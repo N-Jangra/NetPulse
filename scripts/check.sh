@@ -3,6 +3,16 @@ set -euo pipefail
 ROOT="$(cd -- "$(dirname -- "$0")/.." && pwd)"
 cd "$ROOT"
 
+# Without a system Node, use the runtime bundled with VS Code (or set NODE_BIN).
+if ! command -v node >/dev/null 2>&1; then
+    NODE_BIN="${NODE_BIN:-/snap/code/current/usr/share/code/code}"
+    [[ -x "$NODE_BIN" ]] || { echo "Node 18 or later is required (or set NODE_BIN)." >&2; exit 1; }
+    node() { ELECTRON_RUN_AS_NODE=1 "$NODE_BIN" "$@"; }
+fi
+if ! command -v npm >/dev/null 2>&1; then
+    npm() { node test/run.js; }
+fi
+
 npm test
 node --input-type=module --check < extension.js
 node --input-type=module --check < prefs.js

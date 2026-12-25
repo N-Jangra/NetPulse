@@ -289,7 +289,8 @@ export default class NetPulsePreferences extends ExtensionPreferences {
             ['Automatic', 'Mb/s (megabits)', 'MB/s (megabytes)', 'Gb/s (gigabits)', 'GB/s (gigabytes)', 'Kb/s (kilobits)', 'KB/s (kilobytes)']));
         pSpeed.add(speedLook);
 
-        const speed = new Adw.PreferencesGroup({title: 'Test servers'});
+        const speed = new Adw.PreferencesGroup({title: 'Test servers',
+            description: 'One test usually transfers about 230 MB per interface and can reach about 850 MB on very fast links, plus retries. Metered connections use about 60 MB.'});
         speed.add(this._entry(settings, 'speed-test-url', 'Download test URL', 'Direct URL to a downloadable test file. Public fallbacks are used if it is busy.'));
         speed.add(this._entry(settings, 'speed-test-upload-url', 'Upload test URL', 'Endpoint that accepts an HTTP POST body'));
         pSpeed.add(speed);
@@ -694,9 +695,13 @@ export default class NetPulsePreferences extends ExtensionPreferences {
     }
 
     _entry(settings, key, title, subtitle) {
-        const row = new Adw.EntryRow({title, text: settings.get_string(key)});
+        const row = new Adw.EntryRow({title, text: settings.get_string(key), show_apply_button: true});
         row.set_tooltip_text(subtitle);
-        settings.bind(key, row, 'text', Gio.SettingsBindFlags.DEFAULT);
+        row.connect('apply', () => settings.set_string(key, row.get_text()));
+        settings.connect(`changed::${key}`, () => {
+            if (row.get_text() !== settings.get_string(key))
+                row.set_text(settings.get_string(key));
+        });
         return row;
     }
 

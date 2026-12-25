@@ -392,3 +392,17 @@
 .netpulse-hour-row { padding: 9px 12px 9px 14px; }
 .netpulse-hour-range { font-size: 12.5px; }
 .netpulse-hour-rx, .netpulse-hour-tx { font-size: 11px; }
+
+/* Light-mode hover states for the Data usage view (dark hover colors looked wrong on light). */
+.np-light .netpulse-mini-btn:hover { background-color: #dcdcdc; color: #1e1e1e; }
+.np-light .netpulse-mini-btn.destructive { color: #c01c28; }
+.np-light .netpulse-mini-btn.destructive:hover { background-color: rgba(192,28,40,.14); color: #c01c28; }
+.np-light .netpulse-link-btn { color: #666; }
+.np-light .netpulse-link-btn:hover { background-color: #e6e6e6; color: #242424; }
+.np-light .netpulse-segment-btn:hover { background-color: rgba(0,0,0,.06); color: #242424; }
+.np-light.np-yaru .netpulse-segment-btn.active:hover { background-color: #d94816; color: #fff; }
+.np-light.np-adwaita .netpulse-segment-btn.active:hover { background-color: #3584e4; color: #fff; }
+.np-light .netpulse-confirm-btn { background-color: #ebebeb; color: #242424; }
+.np-light .netpulse-confirm-btn:hover { background-color: #dcdcdc; }
+.np-light .netpulse-confirm-btn.danger { background-color: #e5473a; color: #fff; }
+.np-light .netpulse-confirm-btn.danger:hover { background-color: #c01c28; color: #fff; }

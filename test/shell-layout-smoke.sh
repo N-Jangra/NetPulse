@@ -26,7 +26,7 @@ printf 'user-db:qa\n' > "$DCONF_PROFILE"
 "$ROOT/scripts/install.sh" >/dev/null
 PROBE_DIR="$XDG_DATA_HOME/gnome-shell/extensions/netpulse-height-qa@local"
 cat > "$PROBE_DIR/metadata.json" <<'JSON'
-{"uuid":"netpulse-height-qa@local","name":"NetPulse layout smoke test","description":"Temporary layout measurement","shell-version":["45","46"]}
+{"uuid":"netpulse-height-qa@local","name":"NetPulse layout smoke test","description":"Temporary layout measurement","shell-version":["45","46","50"]}
 JSON
 cat > "$PROBE_DIR/extension.js" <<'JS'
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
@@ -56,7 +56,7 @@ export default class NetPulseLayoutSmoke extends Extension {
             const walk = actor => [actor, ...(actor.get_children?.() ?? []).flatMap(walk)];
             const menuHeader = walk(extension?._topItem?.actor ?? global.stage);
             const menuHeaderButtons = menuHeader.filter(actor => actor instanceof St.Button);
-            const menuHeaderNoDuplicateLatency = menuHeaderButtons.length === 2 &&
+            const menuHeaderNoDuplicateLatency = menuHeaderButtons.length === 3 &&
                 !menuHeader.some(actor => (actor.get_style_class_name?.() ?? '').split(' ').includes('netpulse-top-pill'));
             log(`NETPULSE_LAYOUT_SMOKE: duplicate-header-latency-removed=${menuHeaderNoDuplicateLatency}`);
             const originalClient = extension._nmClient;
@@ -106,14 +106,11 @@ export default class NetPulseLayoutSmoke extends Extension {
                 hourStart: currentHour.getTime(), rxBytes: 638_700_000, txBytes: 88_700_000,
             }]]);
             extension._renderTrafficHistory();
-            const historyLabels = walk(extension._historySection.actor)
-                .map(actor => actor.text).filter(Boolean);
-            const historyItemCount = extension._historySection.actor.get_children().length;
-            const historyTotalOnly = historyItemCount === 2 && historyLabels.includes('TOTAL TRAFFIC') &&
-                historyLabels.some(label => label.includes('638.7 MB received')) &&
-                historyLabels.some(label => label.includes('88.7 MB sent')) &&
-                !historyLabels.some(label => /\d+:00[–-]\d+:00/.test(label));
-            log(`NETPULSE_LAYOUT_SMOKE: history-total-only=${historyTotalOnly} items=${historyItemCount}`);
+            const pillValues = [extension._pillRx.text, extension._pillTx.text];
+            const historyTotalOnly = extension._trafficPill.visible &&
+                pillValues[0] === '638.7 MB' && pillValues[1] === '88.7 MB' &&
+                extension._historySection.actor.get_children().length === 0;
+            log(`NETPULSE_LAYOUT_SMOKE: history-total-only=${historyTotalOnly} items=${pillValues.length}`);
             extension._historyBuckets = originalHistory;
             settings.set_boolean('history-enabled', originalHistoryEnabled);
             extension._renderTrafficHistory();
@@ -147,7 +144,7 @@ export default class NetPulseLayoutSmoke extends Extension {
             const interfaceButtons = walk(ifaceItem ?? global.stage).filter(actor => actor instanceof St.Button);
             const readOnlyDetails = interfaceButtons.length === 1 &&
                 (interfaceButtons[0].get_style_class_name?.() ?? '').split(' ').includes('netpulse-iface-toggle') &&
-                ['Interface', 'Status', 'Router', 'Internet', 'IP 192.0.2.10'].every(label => detailLabels.has(label));
+                ['Interface', 'Router', 'Internet', 'IPv4', '192.0.2.10'].every(label => detailLabels.has(label));
             log(`NETPULSE_LAYOUT_SMOKE: read-only-details=${readOnlyDetails}`);
             indicator.menu.close();
             const originalPosition = settings.get_string('indicator-position');
@@ -200,11 +197,12 @@ export default class NetPulseLayoutSmoke extends Extension {
                     ['adwaita', 'light', [53, 132, 228]],
                 ];
                 const appliedAccents = [];
-                card.add_style_class_name('measuring');
                 for (const [skin, scheme, expected] of expectedAccents) {
                     settings.set_string('skin', skin);
                     settings.set_string('color-scheme', scheme);
                     extension._applySkin();
+                    // A settings change redraws the idle card, so mark it afterwards.
+                    card.add_style_class_name('measuring');
                     const color = card.get_theme_node().get_background_color();
                     if ([color.red, color.green, color.blue].every((value, index) => value === expected[index]))
                         appliedAccents.push(`${skin}-${scheme}`);
@@ -229,14 +227,16 @@ export default class NetPulseLayoutSmoke extends Extension {
                 const fillIsBehindControls = speedChildren.indexOf(progressLayer) >= 0 &&
                     speedChildren.indexOf(progressLayer) < speedChildren.indexOf(speedRow);
                 log(`NETPULSE_LAYOUT_SMOKE: speed-fill-behind-controls=${fillIsBehindControls}`);
-                extension._speedResult = {status: 'testing', progress: 0.1, iface: 'enp8s0'};
+                extension._speedResult = {status: 'testing', progress: 0.1, iface: 'Download · enp8s0'};
                 extension._render();
-                const loadingCopy = title?.text === 'Testing download…' &&
-                    status?.text === 'Measuring… · enp8s0';
+                const loadingCopy = title?.text === 'Running speed test…' &&
+                    status?.text === 'enp8s0 · Download (10%)';
                 const refreshSpins = extension._speedCapIcon._netpulseSpinning === true &&
                     (extension._speedCapIcon._netpulseTransition || extension._speedCapIcon._netpulseSpinScheduled);
                 log(`NETPULSE_LAYOUT_SMOKE: speed-loading-copy=${loadingCopy}`);
                 log(`NETPULSE_LAYOUT_SMOKE: speed-refresh-spins=${Boolean(refreshSpins)}`);
+                extension._speedPhase = {name: 'Latency', index: 0, count: 1, iface: 'enp8s0',
+                    start: GLib.get_monotonic_time() / 1e6 - 10, duration: 1.5};
                 extension._scheduleSpeedProgress();
                 this._settleTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1200, () => {
                     log(`NETPULSE_LAYOUT_SMOKE: measuring=${card.height}`);

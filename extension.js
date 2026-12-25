@@ -43,7 +43,7 @@ function pingOnInterface(host, ifaceName, cancellables = null) {
     });
 }
 
-function probe(host, port, sourceAddress = null, cancellables = null) {
+function probe(host, port, sourceAddress = null, cancellables = null, refusedIsUp = false) {
     return new Promise(resolve => {
         const socket = new Gio.SocketClient();
         const cancellable = new Gio.Cancellable();
@@ -83,8 +83,11 @@ function probe(host, port, sourceAddress = null, cancellables = null) {
                 try {
                     const connection = client.connect_finish(result);
                     finish({ok: true, latency: (GLib.get_monotonic_time() - started) / 1000, connection});
-                } catch (_) {
-                    finish({ok: false});
+                } catch (error) {
+                    if (refusedIsUp && error.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CONNECTION_REFUSED))
+                        finish({ok: true, latency: (GLib.get_monotonic_time() - started) / 1000});
+                    else
+                        finish({ok: false});
                 }
             });
             timeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, TCP_TIMEOUT_MS + 250, () => {
@@ -108,13 +111,6 @@ function panelChildForActor(box, actor) {
 export default class NetPulseExtension extends Extension {
     enable() {
         this._lifecycleGeneration = (this._lifecycleGeneration ?? 0) + 1;
-        this._themeContext = St.ThemeContext.get_for_stage(global.stage);
-        this._stylesheet = this.dir.get_child('stylesheet.css');
-        this._loadedTheme = null;
-        this._loadStylesheet();
-        this._themeChangedId = this._themeContext.connect('notify::theme', () => {
-            this._loadStylesheet();
-        });
         this._settings = this.getSettings();
         const legacyPosition = this._settings.get_string('indicator-position');
         const migratedPosition = {left: 'before-activities', center: 'after-activities', right: 'before-calendar'}[legacyPosition];
@@ -152,6 +148,10 @@ export default class NetPulseExtension extends Extension {
         this._historyFile = Gio.File.new_for_path(GLib.build_filenamev([GLib.get_user_data_dir(), 'netpulse', 'traffic-history.csv']));
         this._historyBuckets = new Map();
         this._historyErrorLogged = false;
+        this._historyLoadFailed = false;
+        this._unsavedBuckets = new Map();
+        this._lastHistoryRetryAt = 0;
+        this._historyWarned = false;
         this._lastHistoryWriteAt = 0;
         this._nmClient = null;
         this._NM = null;
@@ -182,16 +182,6 @@ export default class NetPulseExtension extends Extension {
 
         if (this._settings.get_boolean('notify-on-start') && this._settings.get_boolean('notifications'))
             Main.notify('NetPulse', 'Network monitoring started');
-    }
-
-    _loadStylesheet() {
-        const theme = this._themeContext.get_theme();
-        if (theme === this._loadedTheme)
-            return;
-        if (this._loadedTheme)
-            this._loadedTheme.unload_stylesheet(this._stylesheet);
-        theme.load_stylesheet(this._stylesheet);
-        this._loadedTheme = theme;
     }
 
     async _initializeNetworkManager() {
@@ -263,9 +253,23 @@ export default class NetPulseExtension extends Extension {
         });
     }
 
+    _stopSpins() {
+        for (const actor of [this._topRefreshIcon, this._speedCapIcon, this._measureFill]) {
+            if (actor?._netpulseSpinSource)
+                GLib.source_remove(actor._netpulseSpinSource);
+            if (actor) {
+                actor._netpulseSpinSource = 0;
+                actor._netpulseSpinning = false;
+                actor.remove_all_transitions?.();
+            }
+        }
+    }
+
     _createIndicator() {
-        if (this._indicator)
+        if (this._indicator) {
+            this._stopSpins();
             this._indicator.destroy();
+        }
 
         this._indicator = new PanelMenu.Button(0.0, 'NetPulse', false);
         this._indicatorContent = new St.BoxLayout({
@@ -338,11 +342,15 @@ export default class NetPulseExtension extends Extension {
         this._topRefreshIcon = new St.Icon({icon_name: 'view-refresh-symbolic', style_class: 'netpulse-refresh-icon', icon_size: 15, y_align: Clutter.ActorAlign.CENTER});
         const refresh = new St.Button({style_class: 'netpulse-refresh-button', can_focus: true, accessible_name: 'Check connectivity now', child: this._topRefreshIcon});
         refresh.connect('clicked', () => this._check());
-        const summary = new St.BoxLayout({style_class: 'netpulse-summary-copy', x_expand: true, y_align: Clutter.ActorAlign.CENTER});
+        const summary = new St.BoxLayout({style_class: 'netpulse-summary-copy', x_expand: true, x_align: Clutter.ActorAlign.CENTER});
+        this._summary = summary;
         this._summaryTitle = new St.Label({text: 'Checking connection', style_class: 'netpulse-summary-title', x_expand: true});
         this._summaryTime = new St.Label({text: 'not checked yet', style_class: 'netpulse-summary-time'});
         summary.add_child(this._summaryTitle);
         summary.add_child(this._summaryTime);
+        // Shown only while offline or after a failed check. It must stay parented:
+        // an orphaned box is garbage collected and takes both labels with it.
+        summary.visible = false;
         const headerRow = new St.BoxLayout({style_class: 'netpulse-header-row', x_expand: true, y_align: Clutter.ActorAlign.CENTER});
         this._trafficPill = new St.Button({style_class: 'netpulse-traffic-pill', y_align: Clutter.ActorAlign.CENTER, visible: false, can_focus: true,
             accessible_name: "Today's traffic, tap for history"});
@@ -367,7 +375,10 @@ export default class NetPulseExtension extends Extension {
         settingsButton.connect('clicked', () => { this._indicator.menu.close(); this.openPreferences(); });
         actionBox.add_child(settingsButton);
         headerRow.add_child(actionBox);
-        this._topItem.add_child(headerRow);
+        const header = new St.BoxLayout({vertical: true, style_class: 'netpulse-header-row', x_expand: true});
+        header.add_child(headerRow);
+        header.add_child(summary);
+        this._topItem.add_child(header);
         menu.addMenuItem(this._topItem);
         this._statusSection = new PopupMenu.PopupMenuSection();
         this._statusSection.actor.add_style_class_name('netpulse-list');
@@ -434,6 +445,9 @@ export default class NetPulseExtension extends Extension {
         this._speedChoices.actor.add_style_class_name('netpulse-speed-choices');
         menu.addMenuItem(this._speedChoices);
         this._speedPanelKey = '';
+        this._historyLive = null;
+        this._pillIconsLight = null;
+        this._menuOpen = false;
     }
 
     _makeDetailRow(label, value, mono = false, valueState = '') {
@@ -455,7 +469,10 @@ export default class NetPulseExtension extends Extension {
         const ifaceItem = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false,
             style_class: `netpulse-iface${this._expandedInterface === result.id ? ' expanded' : ''}`});
         ifaceItem.remove_style_class_name('popup-inactive-menu-item');
-        ifaceItem.actor.vertical = true;
+        if ('orientation' in ifaceItem)
+            ifaceItem.orientation = Clutter.Orientation.VERTICAL;
+        else
+            ifaceItem.vertical = true;
         const row = new St.Button({style_class: 'netpulse-iface-toggle', can_focus: true, x_expand: true,
             accessible_name: `${result.kind}, ${this._linkStateLabel(result)}`});
         row.connect('clicked', () => this._toggleDetails(result));
@@ -602,7 +619,19 @@ export default class NetPulseExtension extends Extension {
             if (phase.name !== 'Latency') {
                 try {
                     const [ok, contents] = GLib.file_get_contents('/proc/net/dev');
-                    const c = ok ? parseProcNetDev(new TextDecoder().decode(contents)).get(phase.iface) : null;
+                    const all = ok ? parseProcNetDev(new TextDecoder().decode(contents)) : null;
+                    let c = null;
+                    if (all && phase.viaIp) {
+                        c = {rxBytes: 0, txBytes: 0};
+                        for (const [name, counters] of all) {
+                            if (name === 'lo')
+                                continue;
+                            c.rxBytes += Number(counters.rxBytes);
+                            c.txBytes += Number(counters.txBytes);
+                        }
+                    } else if (all) {
+                        c = all.get(phase.iface) ?? null;
+                    }
                     if (c) {
                         const bytes = Number(phase.name === 'Upload' ? c.txBytes : c.rxBytes);
                         if (this._speedLast && this._speedLast.name === phase.name && now > this._speedLast.t)
@@ -731,6 +760,7 @@ export default class NetPulseExtension extends Extension {
             ...common,
             addresses,
             gateway,
+            metered: [this._NM.Metered?.YES, this._NM.Metered?.GUESS_YES].includes(device.get_metered?.()),
             unavailable: false,
         };
     }
@@ -843,7 +873,24 @@ export default class NetPulseExtension extends Extension {
         const internetPort = this._settings.get_uint('internet-port');
         const useGateway = this._settings.get_boolean('router-use-gateway');
         try {
-            const updated = await Promise.all(interfaces.map(async iface => {
+            const probed = await Promise.all(interfaces.map(async iface => {
+                if (iface.id === 'no-active-interface')
+                    return {iface};
+                const routerTarget = useGateway ? iface.gateway : routerHost.trim();
+                const [router, internet] = iface.unavailable
+                    ? [{ok: false, latency: null}, {ok: false, latency: null}]
+                    : await Promise.all([
+                        routerTarget
+                            ? this._probeOnInterface(routerTarget, routerPort, iface, revision, true)
+                            : Promise.resolve({ok: false, latency: null, skipped: true}),
+                        this._probeOnInterface(internetHost, internetPort, iface, revision),
+                    ]);
+                return {iface, routerTarget, router, internet};
+            }));
+            // Cancelled probes look like failures; never record them.
+            if (!isCurrent() || revision !== this._monitoringRevision)
+                return;
+            const updated = probed.map(({iface, routerTarget, router, internet}) => {
                 if (iface.id === 'no-active-interface') {
                     return {
                         ...iface,
@@ -853,15 +900,6 @@ export default class NetPulseExtension extends Extension {
                         alertEvents: [],
                     };
                 }
-                const routerTarget = useGateway ? iface.gateway : routerHost.trim();
-                const [router, internet] = iface.unavailable
-                    ? [{ok: false, latency: null}, {ok: false, latency: null}]
-                    : await Promise.all([
-                        routerTarget
-                            ? this._probeOnInterface(routerTarget, routerPort, iface, revision)
-                            : Promise.resolve({ok: false, latency: null, skipped: true}),
-                        this._probeOnInterface(internetHost, internetPort, iface, revision),
-                    ]);
                 const previous = this._networkResults.get(iface.id) ?? {};
                 const alertEvents = [];
                 let routerState;
@@ -880,9 +918,7 @@ export default class NetPulseExtension extends Extension {
                     wasUnavailable: previous.unavailable === true,
                     alertEvents,
                 };
-            }));
-            if (!isCurrent() || revision !== this._monitoringRevision)
-                return;
+            });
             this._lastCheckError = null;
             const previousResults = [...this._networkResults.values()];
             const noActiveInterfaces = updated.length === 1 && updated[0].id === 'no-active-interface';
@@ -934,13 +970,13 @@ export default class NetPulseExtension extends Extension {
         }
     }
 
-    async _probeOnInterface(host, port, iface, revision = this._monitoringRevision) {
+    async _probeOnInterface(host, port, iface, revision = this._monitoringRevision, refusedIsUp = false) {
         if (this._destroyed || revision !== this._monitoringRevision)
             return {ok: false, latency: null};
         const targetAddress = Gio.InetAddress.new_from_string(host);
         if (!iface.addresses?.[0])
             return revision === this._monitoringRevision
-                ? probe(host, port, null, this._probeCancellables)
+                ? probe(host, port, null, this._probeCancellables, refusedIsUp)
                 : {ok: false, latency: null};
         const families = targetAddress
             ? [targetAddress.get_family() === Gio.SocketFamily.IPV6]
@@ -950,7 +986,7 @@ export default class NetPulseExtension extends Extension {
             for (const candidate of candidates) {
                 if (this._destroyed || revision !== this._monitoringRevision)
                     return {ok: false, latency: null};
-                const result = await probe(host, port, candidate.address, this._probeCancellables);
+                const result = await probe(host, port, candidate.address, this._probeCancellables, refusedIsUp);
                 if (this._destroyed || revision !== this._monitoringRevision)
                     return {ok: false, latency: null};
                 if (result.ok)
@@ -1116,6 +1152,7 @@ export default class NetPulseExtension extends Extension {
             ? results[0].label
             : describeInternetState(state);
         this._summaryTitle.text = summaryState;
+        this._summary.visible = Boolean(this._lastCheckError) || Boolean(this._offlineSince);
         const offlineDuration = formatOfflineDuration(this._offlineSince, Date.now());
         this._summaryTime.text = this._lastCheckError ? 'Could not check · retrying' : offlineDuration ??
             (noActiveInterfaces ? 'waiting for a connection' : this._running ? 'checking…' :
@@ -1159,7 +1196,7 @@ export default class NetPulseExtension extends Extension {
         return `checked ${minutes}m ago`;
     }
 
-    _render() {
+    _renderInterfaces() {
         this._statusSection.removeAll();
         const results = [...this._networkResults.values()];
         if (!results.length) {
@@ -1182,6 +1219,12 @@ export default class NetPulseExtension extends Extension {
                 this._statusSection.addMenuItem(this._openDetails(result));
             });
         }
+    }
+
+    _render() {
+        // Rows are only visible in an open menu; opening it renders again.
+        if (this._menuOpen)
+            this._renderInterfaces();
 
         const speed = this._speedResult ?? {status: 'not run'};
         this._measureFill.visible = speed.status === 'testing';
@@ -1304,6 +1347,8 @@ export default class NetPulseExtension extends Extension {
             return;
         }
         let loadedBuckets;
+        // Blocks saving until the existing file has been read successfully.
+        this._historyLoadFailed = true;
         try {
             try {
                 const [ok, bytes] = this._historyFile.load_contents(null);
@@ -1313,6 +1358,10 @@ export default class NetPulseExtension extends Extension {
                 const parsed = inspectTrafficHistory(text, Date.now(),
                     this._settings.get_uint('history-retention-days'), this._settings.get_string('history-timezone'));
                 loadedBuckets = parsed.buckets;
+                if (parsed.invalidRows || parsed.futureRows) {
+                    this._historyFile.copy(Gio.File.new_for_path(`${this._historyFile.get_path()}.bak`),
+                        Gio.FileCopyFlags.OVERWRITE, null, null);
+                }
                 if (parsed.invalidRows) {
                     log(`NetPulse skipped ${parsed.invalidRows} malformed traffic history row${parsed.invalidRows === 1 ? '' : 's'}`);
                     this._settings.set_uint('history-invalid-rows', parsed.invalidRows);
@@ -1324,6 +1373,8 @@ export default class NetPulseExtension extends Extension {
                     throw error;
             }
             this._historyBuckets = loadedBuckets;
+            this._mergeUnsavedHistory();
+            this._historyLoadFailed = false;
             this._historyErrorLogged = false;
         } catch (error) {
             this._logHistoryError(error);
@@ -1335,9 +1386,40 @@ export default class NetPulseExtension extends Extension {
         this._renderTrafficHistory();
     }
 
+    // Adds traffic recorded while the saved file could not be read.
+    _mergeUnsavedHistory() {
+        for (const [key, bucket] of this._unsavedBuckets) {
+            const saved = this._historyBuckets.get(key);
+            this._historyBuckets.set(key, {
+                hourStart: bucket.hourStart,
+                rxBytes: (saved?.rxBytes ?? 0) + bucket.rxBytes,
+                txBytes: (saved?.txBytes ?? 0) + bucket.txBytes,
+            });
+        }
+        this._unsavedBuckets = new Map();
+    }
+
+    _retryHistoryLoad(timestamp) {
+        if (timestamp - this._lastHistoryRetryAt < 60_000)
+            return;
+        this._lastHistoryRetryAt = timestamp;
+        this._loadTrafficHistory();
+        if (this._historyLoadFailed && !this._historyWarned) {
+            this._historyWarned = true;
+            Main.notify('NetPulse', `Traffic history cannot be read, so it is not being saved: ${this._historyFile.get_path()}`);
+        }
+    }
+
     _recordTrafficHistory(rates, elapsedSeconds, timestamp) {
         if (!this._settings?.get_boolean('history-enabled') || elapsedSeconds <= 0)
             return;
+        // Retry first: a sample added before a successful reload would be counted twice.
+        if (this._historyLoadFailed)
+            this._retryHistoryLoad(timestamp);
+        if (this._historyLoadFailed) {
+            this._unsavedBuckets = updateTrafficHistory(this._unsavedBuckets, rates, elapsedSeconds,
+                timestamp, this._settings.get_uint('history-retention-days'), this._settings.get_string('history-timezone'));
+        }
         this._historyBuckets = updateTrafficHistory(this._historyBuckets, rates, elapsedSeconds,
             timestamp, this._settings.get_uint('history-retention-days'), this._settings.get_string('history-timezone'));
         if (timestamp - this._lastHistoryWriteAt >= 60_000) {
@@ -1348,7 +1430,7 @@ export default class NetPulseExtension extends Extension {
     }
 
     _saveTrafficHistory(force = false) {
-        if (!force && !this._settings?.get_boolean('history-enabled'))
+        if (this._historyLoadFailed || (!force && !this._settings?.get_boolean('history-enabled')))
             return;
         try {
             this._historyFile.get_parent().make_directory_with_parents(null);
@@ -1393,10 +1475,30 @@ export default class NetPulseExtension extends Extension {
     _toggleHistoryView() {
         this._historyOpen = !this._historyOpen;
         this._historyConfirm = false;
-        if (this._historyOpen) {
-        }
-        this._applyViews();
-        this._renderTrafficHistory();
+        this._queueHistoryRender(true);
+    }
+
+    // Rebuilding the history view destroys the button that was just clicked, so
+    // never do it inside the click handler: defer to idle and coalesce rapid clicks.
+    _queueHistoryRender(applyViews = false) {
+        this._historyRenderApplyViews ||= applyViews;
+        if (this._historyRenderSource || this._destroyed)
+            return;
+        this._historyRenderSource = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+            this._historyRenderSource = 0;
+            const apply = this._historyRenderApplyViews;
+            this._historyRenderApplyViews = false;
+            if (this._destroyed || !this._historySection)
+                return GLib.SOURCE_REMOVE;
+            try {
+                if (apply)
+                    this._applyViews();
+                this._renderTrafficHistory();
+            } catch (error) {
+                logError(error, 'NetPulse history view');
+            }
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     _segment(options, current, onPick) {
@@ -1427,7 +1529,6 @@ export default class NetPulseExtension extends Extension {
     _renderTrafficHistory() {
         if (!this._historySection || !this._menuOpen)
             return;
-        this._historySection.removeAll();
         const enabled = this._settings?.get_boolean('history-enabled');
         this._trafficPill.visible = !!enabled;
         const zone = this._settings.get_string('history-timezone');
@@ -1435,11 +1536,18 @@ export default class NetPulseExtension extends Extension {
         const today = summarizeTrafficHistory(filterTrafficByDay(this._historyBuckets, trafficDayKey(now, zone), zone));
         this._pillRx.text = formatHistoryBytes(today.rxBytes);
         this._pillTx.text = formatHistoryBytes(today.txBytes);
-        this._trafficPillRxIcon.gicon = this._trafficArrowIcon('down', 'rx');
-        this._trafficPillTxIcon.gicon = this._trafficArrowIcon('up', 'tx');
+        const light = Boolean(this._indicator?.menu?.box?.has_style_class_name('np-light'));
+        if (this._pillIconsLight !== light) {
+            this._pillIconsLight = light;
+            this._trafficPillRxIcon.gicon = this._trafficArrowIcon('down', 'rx');
+            this._trafficPillTxIcon.gicon = this._trafficArrowIcon('up', 'tx');
+        }
         this._trafficPill[this._historyOpen ? 'add_style_class_name' : 'remove_style_class_name']('active');
-        if (!enabled || !this._historyOpen)
+        if (!enabled || !this._historyOpen) {
+            this._historyLive = null;
+            this._historySection.removeAll();
             return;
+        }
 
         const filter = this._historyFilter === 'yesterday' ? 'yesterday' : 'today';
         const dayKey = filter === 'today' ? trafficDayKey(now, zone) : trafficDayKey(now - 86400_000, zone);
@@ -1447,6 +1555,14 @@ export default class NetPulseExtension extends Extension {
             .sort((a, b) => b.hourStart - a.hourStart);
         const totals = summarizeTrafficHistory(new Map(rows.map(r => [String(r.hourStart), r])));
         const combined = totals.rxBytes + totals.txBytes;
+        const key = JSON.stringify([filter, dayKey, this._historyConfirm, light, zone, combined > 0,
+            rows.map(r => r.hourStart)]);
+        if (this._historyLive?.key === key) {
+            this._updateHistoryValues(totals, rows);
+            return;
+        }
+        this._historySection.removeAll();
+        const live = {key, rows: []};
         const view = new St.BoxLayout({vertical: true, style_class: 'netpulse-usage-view', x_expand: true});
 
         // Header: title + refresh / clear / close
@@ -1462,7 +1578,7 @@ export default class NetPulseExtension extends Extension {
             b.connect('clicked', cb);
             head.add_child(b);
         };
-        mini('user-trash-symbolic', 'Clear history', () => { this._historyConfirm = true; this._renderTrafficHistory(); }, 'destructive');
+        mini('user-trash-symbolic', 'Clear history', () => { this._historyConfirm = true; this._queueHistoryRender(); }, 'destructive');
         mini('window-close-symbolic', 'Back to network monitor', () => this._toggleHistoryView());
         view.add_child(head);
 
@@ -1470,12 +1586,12 @@ export default class NetPulseExtension extends Extension {
             const bar = new St.BoxLayout({style_class: 'netpulse-confirm-bar', x_expand: true});
             bar.add_child(new St.Label({text: 'Clear all saved history?', x_expand: true, y_align: Clutter.ActorAlign.CENTER}));
             const cancel = new St.Button({style_class: 'netpulse-confirm-btn', label: 'Cancel', can_focus: true});
-            cancel.connect('clicked', () => { this._historyConfirm = false; this._renderTrafficHistory(); });
+            cancel.connect('clicked', () => { this._historyConfirm = false; this._queueHistoryRender(); });
             const clear = new St.Button({style_class: 'netpulse-confirm-btn danger', label: 'Clear', can_focus: true});
             clear.connect('clicked', () => {
                 this._historyConfirm = false;
                 this._settings.set_int64('history-clear-token', Date.now());
-                this._renderTrafficHistory();
+                this._queueHistoryRender();
             });
             bar.add_child(cancel);
             bar.add_child(clear);
@@ -1489,36 +1605,39 @@ export default class NetPulseExtension extends Extension {
                     return;
                 }
                 this._historyFilter = v;
-                this._renderTrafficHistory();
+                this._queueHistoryRender();
             }));
 
         // Totals card with proportional received/sent bar
         const totalsCard = new St.BoxLayout({vertical: true, style_class: 'netpulse-usage-card', x_expand: true});
         const th = new St.BoxLayout({x_expand: true});
         th.add_child(new St.Label({text: 'Traffic totals', style_class: 'netpulse-speed-stat-caption', x_expand: true}));
-        th.add_child(new St.Label({text: `${formatHistoryBytes(combined)} total`, style_class: 'netpulse-mono netpulse-usage-total'}));
+        live.total = new St.Label({style_class: 'netpulse-mono netpulse-usage-total'});
+        th.add_child(live.total);
         totalsCard.add_child(th);
         const stats = new St.BoxLayout({x_expand: true, style_class: 'netpulse-traffic-row'});
-        const stat = (dir, kind, value, caption) => {
+        const stat = (dir, kind, caption) => {
             const box = new St.BoxLayout({x_expand: true, style_class: 'netpulse-traffic-stat'});
             const chip = new St.Widget({style_class: 'netpulse-traffic-chip', layout_manager: new Clutter.BinLayout(), width: 28, height: 28, y_align: Clutter.ActorAlign.CENTER});
             chip.add_child(new St.Icon({gicon: this._trafficArrowIcon(dir, kind), icon_size: 14, x_align: Clutter.ActorAlign.CENTER, y_align: Clutter.ActorAlign.CENTER}));
             const copy = new St.BoxLayout({vertical: true, y_align: Clutter.ActorAlign.CENTER});
-            copy.add_child(new St.Label({text: value, style_class: 'netpulse-history-values netpulse-mono'}));
+            const value = new St.Label({style_class: 'netpulse-history-values netpulse-mono'});
+            copy.add_child(value);
             copy.add_child(new St.Label({text: caption, style_class: 'netpulse-history-hour'}));
             box.add_child(chip);
             box.add_child(copy);
             stats.add_child(box);
+            return value;
         };
-        stat('down', 'rx', formatHistoryBytes(totals.rxBytes), 'Received');
-        stat('up', 'tx', formatHistoryBytes(totals.txBytes), 'Sent');
+        live.rx = stat('down', 'rx', 'Received');
+        live.tx = stat('up', 'tx', 'Sent');
         totalsCard.add_child(stats);
-        const BAR = 268;
-        const bar = new St.BoxLayout({style_class: 'netpulse-split-bar', width: BAR});
+        const bar = new St.BoxLayout({style_class: 'netpulse-split-bar', width: 268});
         if (combined > 0) {
-            const rxW = Math.max(8, Math.round(BAR * totals.rxBytes / combined));
-            bar.add_child(new St.Widget({style_class: 'netpulse-split-rx', width: Math.min(rxW, BAR - 8), height: 6}));
-            bar.add_child(new St.Widget({style_class: 'netpulse-split-tx', width: Math.max(8, BAR - rxW - 2), height: 6}));
+            live.splitRx = new St.Widget({style_class: 'netpulse-split-rx', height: 6});
+            live.splitTx = new St.Widget({style_class: 'netpulse-split-tx', height: 6});
+            bar.add_child(live.splitRx);
+            bar.add_child(live.splitTx);
         }
         totalsCard.add_child(bar);
         view.add_child(totalsCard);
@@ -1530,26 +1649,27 @@ export default class NetPulseExtension extends Extension {
         view.add_child(bh);
         const hours = new St.BoxLayout({vertical: true, style_class: 'netpulse-hours-list', x_expand: true});
         const hoursCard = new St.BoxLayout({vertical: true, style_class: 'netpulse-usage-card netpulse-hours', x_expand: true});
-        const HBAR = 246;
-        const maxHour = rows.reduce((m, r) => Math.max(m, r.rxBytes + r.txBytes), 1);
-        const shown = rows;
-        for (const r of shown) {
+        for (const r of rows) {
             const rowBox = new St.BoxLayout({vertical: true, style_class: 'netpulse-hour-row', x_expand: true});
             const line = new St.BoxLayout({x_expand: true});
             const range = new St.BoxLayout({x_expand: true});
             range.add_child(new St.Label({text: formatTrafficHourRange(r.hourStart, zone), style_class: 'netpulse-mono netpulse-hour-range'}));
             line.add_child(range);
-            line.add_child(new St.Label({text: `↓${formatHistoryBytes(r.rxBytes)}  `, style_class: 'netpulse-mono netpulse-hour-rx'}));
-            line.add_child(new St.Label({text: `↑${formatHistoryBytes(r.txBytes)}`, style_class: 'netpulse-mono netpulse-hour-tx'}));
+            const widgets = {
+                rx: new St.Label({style_class: 'netpulse-mono netpulse-hour-rx'}),
+                tx: new St.Label({style_class: 'netpulse-mono netpulse-hour-tx'}),
+                barRx: new St.Widget({style_class: 'netpulse-split-rx', height: 4}),
+                barTx: new St.Widget({style_class: 'netpulse-split-tx', height: 4}),
+            };
+            line.add_child(widgets.rx);
+            line.add_child(widgets.tx);
             rowBox.add_child(line);
-            const total = r.rxBytes + r.txBytes;
-            const barW = Math.max(8, Math.round(HBAR * total / maxHour));
-            const track = new St.BoxLayout({style_class: 'netpulse-hour-track', width: HBAR});
-            const rxShare = total > 0 ? Math.round(barW * r.rxBytes / total) : barW / 2;
-            track.add_child(new St.Widget({style_class: 'netpulse-split-rx', width: Math.max(2, rxShare), height: 4}));
-            track.add_child(new St.Widget({style_class: 'netpulse-split-tx', width: Math.max(2, barW - rxShare), height: 4}));
+            const track = new St.BoxLayout({style_class: 'netpulse-hour-track', width: 246});
+            track.add_child(widgets.barRx);
+            track.add_child(widgets.barTx);
             rowBox.add_child(track);
             hours.add_child(rowBox);
+            live.rows.push(widgets);
         }
         if (!rows.length) {
             hours.add_child(new St.Label({text: 'No recorded traffic', style_class: 'netpulse-card-title netpulse-empty'}));
@@ -1565,6 +1685,32 @@ export default class NetPulseExtension extends Extension {
         }
         view.add_child(hoursCard);
         this._historySection.addMenuItem(this._holder(view));
+        this._historyLive = live;
+        this._updateHistoryValues(totals, rows);
+    }
+
+    _updateHistoryValues(totals, rows) {
+        const live = this._historyLive;
+        const combined = totals.rxBytes + totals.txBytes;
+        live.total.text = `${formatHistoryBytes(combined)} total`;
+        live.rx.text = formatHistoryBytes(totals.rxBytes);
+        live.tx.text = formatHistoryBytes(totals.txBytes);
+        if (live.splitRx) {
+            const rxW = Math.max(8, Math.round(268 * totals.rxBytes / combined));
+            live.splitRx.width = Math.min(rxW, 260);
+            live.splitTx.width = Math.max(8, 266 - rxW);
+        }
+        const maxHour = rows.reduce((max, r) => Math.max(max, r.rxBytes + r.txBytes), 1);
+        rows.forEach((r, i) => {
+            const w = live.rows[i];
+            const total = r.rxBytes + r.txBytes;
+            const barW = Math.max(8, Math.round(246 * total / maxHour));
+            const rxShare = total > 0 ? Math.round(barW * r.rxBytes / total) : barW / 2;
+            w.rx.text = `↓${formatHistoryBytes(r.rxBytes)}  `;
+            w.tx.text = `↑${formatHistoryBytes(r.txBytes)}`;
+            w.barRx.width = Math.max(2, rxShare);
+            w.barTx.width = Math.max(2, barW - rxShare);
+        });
     }
 
     _sampleTraffic() {
@@ -1964,6 +2110,19 @@ export default class NetPulseExtension extends Extension {
             section.addMenuItem(this._holder(box));
     }
 
+    // Fewer streams on metered links: a quarter of the data.
+    _speedStreams() {
+        return this._speedMetered ? 1 : 4;
+    }
+
+    // Mb/s over the time bytes were moving, excluding process start, DNS and TLS setup.
+    _transferRate(total, timings, fallbackSeconds) {
+        const starts = timings.map(t => t.start).filter(Number.isFinite);
+        const ends = timings.map(t => t.end).filter(Number.isFinite);
+        const window = starts.length && ends.length ? Math.max(...ends) - Math.min(...starts) : 0;
+        return (total * 8) / (window > 0 ? window : fallbackSeconds) / 1e6;
+    }
+
     // curl --interface uses SO_BINDTODEVICE, so the download really leaves via
     // the chosen link (binding only a source IP does not).
     // The configured URL is tried first; if the server refuses (429 busy,
@@ -1983,14 +2142,38 @@ export default class NetPulseExtension extends Extension {
         throw lastError;
     }
 
+    // On a fast link one request per stream ends before reaching full speed, so
+    // measure again with more requests over the same connections (not on metered links).
     async _speedRunCurlOnce(iface, uri, preferIpv6, cancellable) {
+        const first = await this._speedDownloadRound(iface, uri, preferIpv6, cancellable, 1);
+        const repeats = this._speedRepeats(first.seconds);
+        if (repeats === 1)
+            return first.mbps;
+        try {
+            return (await this._speedDownloadRound(iface, uri, preferIpv6, cancellable, repeats)).mbps;
+        } catch (e) {
+            if (cancellable.is_cancelled())
+                throw e;
+            return first.mbps;
+        }
+    }
+
+    _speedRepeats(seconds) {
+        if (this._speedMetered || !(seconds > 0) || seconds >= 3)
+            return 1;
+        return Math.min(3, Math.ceil(3 / seconds));
+    }
+
+    async _speedDownloadRound(iface, uri, preferIpv6, cancellable, repeats) {
         // Several parallel, time-boxed streams: one short stream cannot fill a fast link.
-        const STREAMS = 4;
+        const STREAMS = this._speedStreams();
         const procs = [];
         const runs = [];
         for (let i = 0; i < STREAMS; i++) {
-            const args = ['curl', '-sS', '-L', '-o', '/dev/null', '-m', '10', '--interface', iface,
-                '-w', '%{http_code} %{size_download}', uri];
+            const args = ['curl', '-sS', '-L', '--connect-timeout', '4', '-m', '10', '--interface', iface,
+                '-w', '%{http_code} %{size_download} %{time_pretransfer} %{time_total}\\n'];
+            for (let n = 0; n < repeats; n++)
+                args.push('-o', '/dev/null', uri);
             if (preferIpv6 !== null)
                 args.splice(1, 0, preferIpv6 ? '-6' : '-4');
             const proc = Gio.Subprocess.new(args, Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE);
@@ -2013,20 +2196,74 @@ export default class NetPulseExtension extends Extension {
         this._speedProcs = null;
         let total = 0;
         let firstError = null;
+        let rate = 0;
+        let seconds = 0;
         for (const {proc, out, err} of results) {
-            const [code, size] = out.trim().split(' ').map(Number);
-            const httpError = speedTestHttpError(code);
-            // Exit 28 = hit the 10 s cap, which is expected on fast links.
-            if (httpError)
-                firstError ??= httpError;
-            else if (proc.get_successful() || proc.get_exit_status() === 28)
-                total += size || 0;
-            else
-                firstError ??= (err.trim().split('\n').pop() || 'Download failed').slice(0, 80);
+            let bytes = 0;
+            let busy = 0;
+            // One line per request; each time is relative to its own request.
+            for (const line of out.trim().split('\n')) {
+                const [code, size, start, end] = line.split(' ').map(Number);
+                const httpError = speedTestHttpError(code);
+                // Exit 28 = hit the 10 s cap, which is expected on fast links.
+                if (httpError)
+                    firstError ??= httpError;
+                else if (proc.get_successful() || proc.get_exit_status() === 28) {
+                    bytes += size || 0;
+                    busy += end > start ? end - start : 0;
+                } else
+                    firstError ??= (err.trim().split('\n').pop() || 'Download failed').slice(0, 80);
+            }
+            total += bytes;
+            rate += (bytes * 8) / (busy > 0 ? busy : elapsed) / 1e6;
+            seconds = Math.max(seconds, busy);
         }
         if (!(total > 0))
             throw new Error(firstError || 'Test server returned an empty file');
-        return (total * 8) / elapsed / 1e6;
+        return {mbps: rate, seconds};
+    }
+
+    // The interface's own address (for binding by source IP when binding by device name gets no reply).
+    _ifaceAddress(iface, preferIpv6) {
+        const result = [...this._networkResults.values()].find(r => r.iface === iface);
+        const addresses = result?.addresses ?? [];
+        const wantV6 = preferIpv6 === true;
+        return (addresses.find(a => a.ipv6 === wantV6) ?? addresses.find(a => !a.ipv6))?.address ?? null;
+    }
+
+    // Binding to the device name (SO_BINDTODEVICE) is preferred because it really uses that link.
+    // On hosts where two interfaces share a subnet (ARP flux) replies can arrive on the other
+    // card and the test times out, so fall back to binding the interface's IP address.
+    async _withBind(iface, preferIpv6, run) {
+        const ip = this._ifaceAddress(iface, preferIpv6);
+        this._ipBindUntil ??= new Map();
+        if (ip && (this._ipBindUntil.get(iface) ?? 0) > Date.now()) {
+            this._markIpBound();
+            return await run(ip);
+        }
+        try {
+            return await run(iface);
+        } catch (e) {
+            if (!ip || this._destroyed || !/HTTP 0|timed out|timeout|connect|No ping reply|failed|empty/i.test(e.message))
+                throw e;
+            try {
+                this._markIpBound();
+                const value = await run(ip);
+                this._ipBindUntil.set(iface, Date.now() + 10 * 60_000);
+                return value;
+            } catch (_second) {
+                throw e;
+            }
+        }
+    }
+
+    // When binding by IP, replies may arrive on another card (ARP flux), so the live
+    // dial must count every interface instead of only the tested one.
+    _markIpBound() {
+        if (this._speedPhase && !this._speedPhase.viaIp) {
+            this._speedPhase.viaIp = true;
+            this._speedLast = null;
+        }
     }
 
     async _speedRunPing(iface, host, cancellable) {
@@ -2046,15 +2283,22 @@ export default class NetPulseExtension extends Extension {
     }
 
     async _speedRunUpload(iface, uri, preferIpv6, cancellable) {
-        const STREAMS = 4;
+        const STREAMS = this._speedStreams();
         const file = GLib.build_filenamev([GLib.get_user_cache_dir(), 'netpulse-upload.bin']);
-        if (!GLib.file_test(file, GLib.FileTest.EXISTS))
-            GLib.file_set_contents(file, new Uint8Array(8 * 1000 * 1000));
+        if (!GLib.file_test(file, GLib.FileTest.EXISTS)) {
+            await new Promise((resolve, reject) => {
+                Gio.File.new_for_path(file).replace_contents_bytes_async(
+                    new GLib.Bytes(new Uint8Array(8 * 1000 * 1000)), null, false,
+                    Gio.FileCreateFlags.REPLACE_DESTINATION, cancellable, (f, result) => {
+                        try { f.replace_contents_finish(result); resolve(); } catch (error) { reject(error); }
+                    });
+            });
+        }
         const runs = [];
         const procs = [];
         for (let i = 0; i < STREAMS; i++) {
-            const args = ['curl', '-sS', '-o', '/dev/null', '-m', '8', '--interface', iface,
-                '--data-binary', `@${file}`, '-w', '%{http_code} %{size_upload}', uri];
+            const args = ['curl', '-sS', '-o', '/dev/null', '--connect-timeout', '4', '-m', '8', '--interface', iface,
+                '--data-binary', `@${file}`, '-w', '%{http_code} %{size_upload} %{time_pretransfer} %{time_total}', uri];
             if (preferIpv6 !== null)
                 args.splice(1, 0, preferIpv6 ? '-6' : '-4');
             const proc = Gio.Subprocess.new(args, Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE);
@@ -2070,23 +2314,44 @@ export default class NetPulseExtension extends Extension {
         }
         this._speedProcs = procs;
         const started = GLib.get_monotonic_time();
+        const sentBefore = this._sentBytes(iface);
         const results = await Promise.all(runs);
         const elapsed = Math.max((GLib.get_monotonic_time() - started) / 1e6, 0.001);
+        const sentAfter = this._sentBytes(iface);
         this._speedProcs = null;
         let total = 0;
+        let timedOut = false;
+        const timings = [];
         let firstError = null;
         for (const {proc, out, err} of results) {
-            const [code, size] = out.trim().split(' ').map(Number);
+            const [code, size, start, end] = out.trim().split(' ').map(Number);
+            timedOut ||= !proc.get_successful() && proc.get_exit_status() === 28;
             if (code >= 400)
                 firstError ??= `Upload rejected (HTTP ${code})`;
-            else if (proc.get_successful() || proc.get_exit_status() === 28)
+            else if (proc.get_successful() || proc.get_exit_status() === 28) {
                 total += size || 0;
-            else
+                timings.push({start, end});
+            } else
                 firstError ??= (err.trim().split('\n').pop() || 'Upload failed').slice(0, 80);
         }
         if (!(total > 0))
             throw new Error(firstError || 'Upload failed');
-        return (total * 8) / elapsed / 1e6;
+        const mbps = this._transferRate(total, timings, elapsed);
+        // A cut-off upload counts bytes still waiting in socket buffers, so cap it
+        // at what the interface really sent.
+        if (timedOut && sentBefore !== null && sentAfter > sentBefore)
+            return Math.min(mbps, ((sentAfter - sentBefore) * 8) / elapsed / 1e6);
+        return mbps;
+    }
+
+    _sentBytes(iface) {
+        try {
+            const [ok, contents] = GLib.file_get_contents('/proc/net/dev');
+            const counters = ok ? parseProcNetDev(new TextDecoder().decode(contents)).get(iface) : null;
+            return counters ? Number(counters.txBytes) : null;
+        } catch (_) {
+            return null;
+        }
     }
 
     async _speedTestImpl() {
@@ -2137,6 +2402,7 @@ export default class NetPulseExtension extends Extension {
                 const label = multi ? `${iface} (${i + 1}/${ifaces.length})` : iface;
                 const entry = {iface, down: null, up: null, latency: null, jitter: null};
                 this._liveEntry = entry;
+                this._speedMetered = results.find(r => r.iface === iface)?.metered === true;
                 let phaseNo = 0;
                 const phase = async (name, fn) => {
                     this._speedResult = {status: 'testing', progress: 0.02, iface: `${name} · ${label}`};
@@ -2159,15 +2425,15 @@ export default class NetPulseExtension extends Extension {
                         throw new Error('cancelled');
                 };
                 await phase('Latency', async () => {
-                    const ping = await this._speedRunPing(iface, this._settings.get_string('internet-host').trim(), cancellable);
+                    const ping = await this._withBind(iface, preferIpv6, bind => this._speedRunPing(bind, this._settings.get_string('internet-host').trim(), cancellable));
                     entry.latency = ping.avg;
                     entry.jitter = ping.jitter;
                 });
                 await phase('Download', async () => {
-                    entry.down = await this._speedRunCurl(iface, uri, preferIpv6, cancellable);
+                    entry.down = await this._withBind(iface, preferIpv6, bind => this._speedRunCurl(bind, uri, preferIpv6, cancellable));
                 });
                 await phase('Upload', async () => {
-                    entry.up = await this._speedRunUpload(iface, this._settings.get_string('speed-test-upload-url'), preferIpv6, cancellable);
+                    entry.up = await this._withBind(iface, preferIpv6, bind => this._speedRunUpload(bind, this._settings.get_string('speed-test-upload-url'), preferIpv6, cancellable));
                 });
                 // A single-link run still fails loudly when nothing at all worked.
                 if (!multi && entry.down === null && entry.up === null && entry.latency === null)
@@ -2198,6 +2464,9 @@ export default class NetPulseExtension extends Extension {
             for (const p of this._speedProcs ?? [])
                 p.force_exit();
             this._speedProcs = null;
+            try {
+                Gio.File.new_for_path(GLib.build_filenamev([GLib.get_user_cache_dir(), 'netpulse-upload.bin'])).delete(null);
+            } catch (_) { /* never created */ }
             cancellableSet.delete(cancellable);
             if (isCurrent()) {
                 this._clearSpeedProgressTimer();
@@ -2209,6 +2478,8 @@ export default class NetPulseExtension extends Extension {
     _onSettingsChanged(key) {
         if (key === 'history-clear-token') {
             this._historyBuckets = new Map();
+            this._unsavedBuckets = new Map();
+            this._historyLoadFailed = false;
             if (this._settings.get_boolean('history-enabled')) {
                 try { this._saveTrafficHistory(); }
                 catch (error) { this._logHistoryError(error); }
@@ -2340,6 +2611,10 @@ export default class NetPulseExtension extends Extension {
 
     disable() {
         this._destroyed = true;
+        if (this._historyRenderSource) {
+            GLib.source_remove(this._historyRenderSource);
+            this._historyRenderSource = 0;
+        }
         this._stopSound();
         this._lifecycleGeneration = (this._lifecycleGeneration ?? 0) + 1;
         if (this._settings?.get_boolean('history-enabled')) {
@@ -2355,19 +2630,7 @@ export default class NetPulseExtension extends Extension {
             this._offlineClockTimer = 0;
         }
         this._clearSpeedProgressTimer();
-        for (const actor of [this._topRefreshIcon, this._speedCapIcon, this._measureFill]) {
-            for (const sourceId of [actor?._netpulseSpinSource]) {
-                if (sourceId)
-                    GLib.source_remove(sourceId);
-            }
-            if (actor) {
-                actor._netpulseSpinSource = 0;
-                actor._netpulseSpinning = false;
-                actor.remove_all_transitions?.();
-            }
-        }
-        if (this._themeContext && this._themeChangedId)
-            this._themeContext.disconnect(this._themeChangedId);
+        this._stopSpins();
         if (this._timer)
             GLib.source_remove(this._timer);
         this._timer = 0;
@@ -2408,10 +2671,5 @@ export default class NetPulseExtension extends Extension {
         }
         this._openId = 0;
         this._openMenu = null;
-        if (this._loadedTheme && this._stylesheet)
-            this._loadedTheme.unload_stylesheet(this._stylesheet);
-        this._themeContext = null;
-        this._stylesheet = null;
-        this._loadedTheme = null;
     }
 }
