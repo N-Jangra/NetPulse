@@ -1,112 +1,179 @@
 # NetPulse
 
-NetPulse is a GNOME Shell extension for watching your local network and internet connection. It shows router and internet status in the top bar, measures response time, can run an on-demand speed test (latency, download, upload), and plays a sound when connectivity changes.
+NetPulse is a GNOME Shell extension that shows which network connections your computer has, whether each one really reaches the internet, how much data you use, and which connection is fastest.
 
-## Features
+<p align="center">
+  <img src="examples/menu-dark.png" alt="NetPulse menu, dark theme" height="300">
+  &nbsp;&nbsp;
+  <img src="examples/menu-light.png" alt="NetPulse menu, light theme" height="300">
+</p>
 
-- Periodic checks of a configurable router address and internet host (IP addresses or DNS names).
-- Separate router and internet state, so a router/Wi-Fi issue can be distinguished from an upstream outage.
-- Configurable check interval, consecutive failures before declaring an outage, and alert sound.
-- Choose the top bar section (left, center, or right) and show a dot, label, or both.
-- Optional live receive/send rates in the top bar, with selectable direction, labels, units, and a 1–60 second update interval.
-- Optional local CSV traffic history with hourly totals and configurable retention.
-- Monitor all activated NetworkManager interfaces with an assigned address or select one Wi-Fi, wired, USB tether, Bluetooth, or mobile broadband interface.
-- Read-only connection monitoring; NetPulse does not disconnect, reconnect, or change NetworkManager profiles.
-- On-demand speed test per link (latency, download, upload): test Auto, one interface or all of them, with a live dial, Arc / Dial / Compact result styles, selectable units (Mb/s, MB/s, Gb/s, GB/s, Kb/s, KB/s) and saved speed history.
-- Interface binding (`curl --interface`) so each link is measured on its own even with several default routes; automatic fallback if a test server is busy.
-- In-menu Data usage view (Today / Yesterday) from the traffic pill.
-- Inline speed-test failure details in the menu.
-- Optional startup notification, separate internet loss/recovery notifications, and different sound files for each transition.
-- No service, account, or external monitoring server required.
+**Contents:** [1. Connected interfaces](#1-connected-interfaces) · [2. Data usage (optional)](#2-data-usage-optional) · [3. Speed and ping comparison](#3-speed-and-ping-comparison) · [Alerts](#alerts) · [Resource use](#resource-use-vs-gnome-system-monitor) · [Install](#install) · [Settings](#settings) · [Development](#development) · [Limitations](#limitations)
 
-## Requirements
+## 1. Connected interfaces
 
-- GNOME Shell 45 or 46 (ES module extensions); developed against GNOME Shell 46.
-- `curl` and `ping` (iputils) for the speed test; both are standard on Ubuntu.
-- `glib-compile-schemas` is needed only when installing manually from a source checkout.
+Open the NetPulse indicator in the top bar. The menu lists every connected interface (Wired, Wi-Fi, USB tethering, Bluetooth, mobile broadband) with:
+
+- its **IPv4 address** (for example `enp8s0 · 192.168.0.102`),
+- its **latency to the internet**, color-coded (green is good, yellow is slow, red is offline),
+- a **Best** tag on the interface with the lowest latency.
+
+Tap an interface to expand its details (router and internet checks, state). Rows are collapsed by default.
+
+How it checks:
+
+- Router and internet are checked separately, so a router or Wi-Fi problem can be told apart from an upstream outage.
+- Each interface is probed on its own, bound to that interface, with a short TCP connection to the internet host (default `1.1.1.1:443`).
+- The router is each interface's gateway from NetworkManager. If none is reported the router check is skipped, and no address is guessed. You can enter a manual router in Settings.
+- Disconnected devices are hidden and do not raise outage alerts.
+- Read-only: NetPulse never disconnects, reconnects or edits NetworkManager profiles.
+
+The top bar can show a status dot and/or label, optional latency, and optional live download/upload speed (off by default; arrows or text labels, automatic or fixed units, 1–60 s interval). Live speed counts only the interfaces NetPulse monitors; if NetworkManager is unavailable, it limits sampling to the active default-route interfaces from the kernel route tables.
+
+## 2. Data usage (optional)
+
+Track how much data you use per day. It is **off by default**. To turn it on, open **Settings → History** and enable **Record traffic history**.
+
+<p align="center">
+  <img src="examples/history-dark.png" alt="NetPulse data usage view, dark theme" height="400">
+  &nbsp;&nbsp;
+  <img src="examples/history-light.png" alt="NetPulse data usage view, light theme" height="400">
+</p>
+
+Once enabled, the traffic pill at the top of the menu shows today's received and sent totals. Tap it to open the **Data usage** view:
+
+- **Today / Yesterday / All days** tabs.
+- Total received and sent, with a received-versus-sent bar.
+- A per-hour list with a small bar for each hour.
+- Buttons to clear history (with confirmation) and to close the view.
+
+Details:
+
+- Totals are stored locally as hourly counts in `~/.local/share/netpulse/traffic-history.csv`. Nothing leaves your computer.
+- Only the interfaces NetPulse monitors are counted.
+- Retention is 1–365 days (default 30). Hours can follow the system timezone or any chosen timezone.
+- Turning tracking off pauses recording and hides the pill. Saved data stays viewable on the History settings page.
+- With only history enabled, counters are read once a minute. Showing live speed in the top bar uses your chosen interval instead.
+
+## 3. Speed and ping comparison
+
+Compare every available interface and pick the best one. Tap the **Speed test** pill:
+
+- With several online interfaces it asks what to test: **Auto** (best latency), one interface, or **All**.
+- Each interface is measured for **latency (ping)**, **download** and **upload**, bound to that interface so each link is measured on its own, even when another one is the default route.
+- A live gauge follows real throughput from the interface's byte counters.
+- Results appear as a gauge or an arc, in the unit you choose (Mb/s, MB/s, Gb/s, GB/s, Kb/s, KB/s), with one row per interface showing download, upload and ping. Compare the rows to choose the best interface.
+
+**Dial style**
+
+<p align="center">
+  <img src="examples/speed-dial-dark.png" alt="Speed test dial, dark theme" height="340">
+  &nbsp;&nbsp;
+  <img src="examples/speed-dial-light.png" alt="Speed test dial, light theme" height="340">
+</p>
+
+**Arc style**
+
+<p align="center">
+  <img src="examples/speed-arc-dark.png" alt="Speed test arc, dark theme" height="340">
+  &nbsp;&nbsp;
+  <img src="examples/speed-arc-light.png" alt="Speed test arc, light theme" height="340">
+</p>
+
+A compact style is also available (**Settings → Speed test**).
+
+Notes:
+
+- Finished results are saved to `~/.local/share/netpulse/speed-history.jsonl`. You can view and clear them under **Settings → Speed test**. Closing the menu clears the on-screen result.
+- If a test server is busy (HTTP 429) or refuses the request, NetPulse tries another public file.
+- If binding to an interface by name gets no reply (for example when Ethernet and Wi-Fi share one subnet and the router answers on the other card), the test retries bound to the interface's IP address and remembers that for 10 minutes. In that case traffic follows system routing for that address, so a link that is not the default route may be measured through the default one.
+- A full test can transfer well over 100 MB per link. Avoid it on metered connections. Downloaded data is discarded.
+
+## Alerts
+
+Monitoring runs while GNOME Shell is running and the extension is enabled, even when the menu is closed.
+
+- Notifications and sounds for **internet lost** and **internet restored**, each switchable on its own, with optional separate sound files and a 1–60 s maximum sound length.
+- An optional start-up notification.
+- With several links, alerts follow the combined state: one failed link does not alert while another still has internet.
+- The outage timer starts at the first failed probe in a confirmed outage, and the alert waits for the configured number of consecutive failures.
+- Notifications follow your desktop settings (Do Not Disturb can hide them) and sounds follow your system sound settings.
+
+## Resource use vs GNOME System Monitor
+
+NetPulse runs inside the `gnome-shell` process, so it adds no separate program. GNOME System Monitor is a separate application that you open when you need it. It shows processes and total network throughput, but not per-interface internet reachability, latency or a speed comparison, so this is a comparison of cost, not of features.
+
+Measured on an Intel Core i5-12450HX (12 threads), Ubuntu with GNOME Shell 46, two active interfaces (Ethernet and Wi-Fi), default 10 s check interval:
+
+| | NetPulse | GNOME System Monitor |
+|---|---|---|
+| Separate process | None (runs inside `gnome-shell`) | Yes |
+| RAM | Low single-digit MB, estimated; it cannot be measured on its own inside `gnome-shell` (whole Shell: about 430 MB) | About 208 MB (measured, window open) |
+| CPU per check | About 1 ms per connection probe (measured); 4 probes per cycle with two interfaces | n/a |
+| CPU over time, idle monitoring | About 0.04% of one core | Not running unless you open it |
+| CPU over time, with live speed in the top bar | Adds about 0.003% (reading the counters takes 0.06 ms every 2 s) | n/a |
+| CPU over time, menu or window open | Same as idle; the menu is only redrawn when it changes | About 12% of one core (measured, window open) |
+| Disk | At most one small CSV write per minute, and only if traffic history is on | None |
+| Network, idle | A few bytes per probe: one short TCP connection per interface to the router and to `1.1.1.1:443` every 10 s | None |
+| Network, speed test | Only when you start it: up to 4 parallel `curl` transfers for roughly 10 s download and 8 s upload per interface, often more than 100 MB per link | None |
+
+Notes:
+
+- The numbers cover the work NetPulse does to collect data. Redrawing the menu is not included and is expected to be minor.
+- Check interval, number of interfaces and live-speed interval change these figures. A shorter interval or more interfaces raises them in proportion.
+- With history only, counters are read once a minute. Live speed in the top bar uses the interval you choose (1–60 s).
+- The speed test is the only heavy operation. It runs only when you ask for it and starts `curl` and `ping`, which exit when the test ends.
 
 ## Install
 
-See [INSTALL.md](INSTALL.md) for complete installation, removal, and troubleshooting steps.
+Requirements: GNOME Shell 45 or 46, and `curl` and `ping` (standard on Ubuntu). `glib-compile-schemas` is needed only when installing from a source checkout.
 
-### Build and install a ZIP from this checkout
+```sh
+./scripts/install.sh
+gnome-extensions enable netpulse@local
+```
+
+Then restart GNOME Shell: on X11 press **Alt+F2**, type `r` and press **Enter**; on Wayland log out and back in.
+
+To build and install a ZIP instead:
 
 ```sh
 ./scripts/package.sh
 gnome-extensions install --force dist/netpulse@local.shell-extension.zip
 ```
 
-After installing or updating code, restart GNOME Shell so it reloads the extension. On X11, press **Alt+F2**, enter `r`, then press **Enter**; on Wayland, log out and back in. Then enable it in the Extensions app, or run `gnome-extensions enable netpulse@local`.
+See [INSTALL.md](INSTALL.md) for removal and troubleshooting.
 
-### From a release ZIP
+## Settings
 
-Download the release archive and install its contents under the extension UUID:
+Open Settings from the gear button in the menu. Pages: Look, Top bar, History, Speed test, Monitoring, Alerts, About (which also has **Reset all settings to defaults**). The Look page sets the Ubuntu Yaru or GNOME Adwaita palette and the dark, light or system color scheme.
 
-```sh
-gnome-extensions install --force netpulse@local.shell-extension.zip
-```
-
-### From this repository
-
-```sh
-./scripts/install.sh
-```
-
-Restart GNOME Shell once so it discovers or reloads the copied extension. On X11, press **Alt+F2**, enter `r`, then press **Enter**; on Wayland, log out and back in. Then enable **NetPulse** in the Extensions app, or run:
-
-```sh
-gnome-extensions enable netpulse@local
-```
-
-## Use
-
-Click the **NetPulse** indicator in the top bar. Its menu has a traffic pill and check/settings buttons at the top, collapsed-by-default interface rows (tap one for details; nothing stays open next time), and a 52px split speed-test pill. Choose one of the two palettes (Ubuntu Yaru or GNOME Adwaita) and dark/light mode; the system color scheme is followed by default. Network targets, check interval, failure threshold, indicator placement, and alert behavior remain configurable in Settings.
-
-Live traffic rates are off by default. Enable them on the **Top bar** settings page to show incoming, outgoing, both, total, or both directions plus total. Choose arrows or text labels, automatic or fixed B/s through TB/s units, and the font family, weight, and size. Font selectors list installed system fonts. The main status indicator has independent font, weight, and size controls. Text that exceeds the panel space is clipped with an ellipsis; the full directions and values remain available to screen readers. Sampling reads Linux interface byte counters and includes only the interface or active interfaces NetPulse monitors. If NetworkManager is unavailable, it limits sampling to the active default-route interfaces from the kernel route tables.
-
-Choose the status indicator position as left or right of Activities, left or right of the calendar, or left of Quick Settings. The **About** settings page shows extension information and contains a confirmed **Reset all settings to defaults** action.
-
-Traffic history is independently optional and off by default. Enable **Record traffic history** on the **History** settings page to store hourly inbound and outbound totals in `~/.local/share/netpulse/traffic-history.csv`; the menu shows today's combined received and sent totals in a pill (tap it for an in-menu history view with Today/Yesterday/All days, totals and per-hour bars), while the History page shows separate retained received/sent totals and the 48 most recent hour ranges. History can use the system timezone automatically or any selectable timezone. Malformed CSV rows are skipped and reported in the History page and Shell log while readable totals remain available. Use Refresh to dismiss the saved warning after checking the file. Choose a retention period from 1 to 365 days. Turning tracking off pauses recording and hides the menu total; existing CSV data remains viewable on the History page and can be resumed later. When history is the only feature using traffic samples, NetPulse reads counters once per minute; showing live rates uses the selected 1–60 second interval. History is flushed at most once per minute and on extension shutdown. Samples separated by more than five minutes are recorded as one total in the selected timezone hour they are observed, since the counters cannot show how those bytes were distributed across the gap. Older UTC-aligned CSV rows are normalized to the selected timezone's clock hours when read.
-
-By default, NetPulse reads each active interface's gateway from NetworkManager and checks internet reachability separately using `1.1.1.1:443`. Gateway detection does not assume `192.168.x.x`; USB tethering and other links can use any IPv4 or IPv6 subnet. If NetworkManager provides no gateway, the router check is skipped instead of guessing `192.168.1.1`. A failed TCP check against a gateway only means the configured router port did not respond; it does not mark internet access as down. Turn off automatic gateway selection to enter a manual router target. Probes bind to that interface and use the matching address family. On an IPv6-only link, set the internet host to a reachable IPv6 address. NetPulse uses a short TCP connection attempt to the configured host/port as its reachability probe, so select a host and port that accept connections. This lets it compare multiple active links independently, including Wi-Fi and tethering connections exposed by NetworkManager.
-
-Tap the speed pill to run a speed test. With several online links it asks what to test (Auto, one interface, or All) and starts immediately. Each link is measured for latency (ping), download and upload, bound to that interface so it is measured on its own even when another link is the default route. The dial follows live throughput and the result is shown as an Arc, Dial or Compact card in your chosen unit; closing the popup clears it. Finished results are saved to `~/.local/share/netpulse/speed-history.jsonl` (viewable and clearable under **Settings → Speed test**). If a test server is busy (HTTP 429) NetPulse falls back to another public file. A full test can transfer well over 100 MB per link, so avoid it on metered connections; the downloaded data is discarded.
-
-## Alerts and background behavior
-
-Monitoring is active while GNOME Shell is running and the extension is enabled, including while its menu is closed. It checks only activated NetworkManager interfaces with an assigned address; disconnected devices are hidden and do not trigger outage alerts. It stops when the extension is disabled or the user session ends. Configure notification and sound master switches, internet down/up alerts, and a 1–60 second maximum sound duration in the extension's **Alerts** preferences page. Internet loss and recovery notifications and sounds can be controlled independently, with an optional separate sound file for each transition. With multiple active links, internet alerts follow the aggregate state: a failed link does not trigger a loss alert while another monitored link still has internet access. GNOME does not require a separate sound permission prompt. Notifications follow the desktop notification settings, and sound follows the system's alert sound and output settings; Do Not Disturb can suppress notifications. NetPulse starts the offline duration at the first failed probe in a confirmed outage, or when the last monitored interface disappears. It waits for the configured consecutive failure threshold before reporting an internet outage alert. The visible timer updates once per second while the menu is open; it stops ticking when the menu closes. Recovery clears the duration; recovery alerts can be enabled or disabled in Settings.
-
-## Settings via command line
-
-The settings are stored in GSettings. Examples:
+Settings are stored in GSettings and can be changed from a terminal:
 
 ```sh
 gsettings set org.gnome.shell.extensions.netpulse router-use-gateway false
 gsettings set org.gnome.shell.extensions.netpulse router-host '10.0.0.1'
 gsettings set org.gnome.shell.extensions.netpulse interval-seconds 5
-gsettings set org.gnome.shell.extensions.netpulse sound-alerts true
+gsettings set org.gnome.shell.extensions.netpulse history-enabled true
 ```
 
-Run `gsettings list-recursively org.gnome.shell.extensions.netpulse` to see all current values.
+Run `gsettings list-recursively org.gnome.shell.extensions.netpulse` to see everything. More detail is in [docs/](docs/README.md).
 
 ## Development
 
-Run the complete automated checks with Node.js 18 or newer and GNOME build tools installed:
-
 ```sh
-npm run check
+npm test         # regression tests, no GNOME or network needed
+npm run check    # tests, syntax, schema, packaging and archive checks
 ```
 
-This runs the regression tests, syntax checks, GJS helper smoke checks, strict schema compilation, extension packaging, and archive integrity validation. The Node test suite itself runs without GNOME or network access. Use `npm test` to run only that suite. See [test/README.md](test/README.md) for the manual GNOME Shell scenarios and the full check details.
-
-After changing JavaScript, disable and enable the extension or reload the Shell session. Inspect errors with `journalctl -f -o cat /usr/bin/gnome-shell` (the exact journal filter varies by distribution).
+See [test/README.md](test/README.md) for manual GNOME Shell test scenarios. After changing JavaScript, restart the Shell session. Inspect errors with `journalctl -f -o cat /usr/bin/gnome-shell`.
 
 ## Limitations
 
-- Latency is measured by timing TCP connection establishment, not ICMP ping. It can include routing, firewall, and service-acceptance effects.
-- The download test reports received bytes over elapsed time and can be influenced by caching, server load, and other traffic.
-- Shell extensions share GNOME Shell's process. A bug can affect the desktop shell; keep the extension updated and disable it if Shell becomes unstable.
-- NetPulse detects reachability from this computer; it cannot prove that every website or application is reachable.
+- Latency is the time to open a TCP connection, not ICMP ping, so it can include routing, firewall and service effects. (The speed test's latency does use ICMP ping.)
+- Speed results are received bytes over elapsed time and are affected by caching, server load and other traffic.
+- Shell extensions share GNOME Shell's process. If the Shell becomes unstable, disable the extension.
+- NetPulse measures reachability from this computer only; it cannot prove every website is reachable.
 
 ## License
 
