@@ -14,7 +14,7 @@ The menu offers two visual themes: Ubuntu Yaru and GNOME Adwaita. Either can fol
 
 ## Supported environment
 
-- GNOME Shell 45 or 46, using the ES-module extension API (declared by `metadata.json`).
+- GNOME Shell 45, 46 or 50, using the ES-module extension API (declared by `metadata.json`).
 - NetworkManager through GObject introspection (`NM`) for active device, address, and gateway information. If NM is unavailable, route-based traffic sampling still has a Linux `/proc` fallback; interface monitoring itself depends on NM.
 - Linux `/proc/net/dev` for byte counters; `/proc/net/route` and `/proc/net/ipv6_route` are consulted only for the no-NM traffic fallback.
 - GNOME Shell JavaScript bindings used by the implementation: Gio, GLib, GObject, St, Clutter, Pango, Soup 3, Shell UI modules, and GSettings.

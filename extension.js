@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-FileCopyrightText: 2026 Nitin Jangra
 import Gio from 'gi://Gio';
 import GObject from 'gi://GObject';
 import GLib from 'gi://GLib';
@@ -130,6 +132,8 @@ export default class NetPulseExtension extends Extension {
         this._timer = 0;
         this._speedResult = null;
         this._lastCheckError = null;
+        this._loggedCheckError = null;
+        this._speedPause = null;
         this._cancellables = new Set();
         this._probeCancellables = new Set();
         this._networkResults = new Map();
@@ -827,6 +831,15 @@ export default class NetPulseExtension extends Extension {
         return [this._noActiveInterface()];
     }
 
+    // Checks repeat every few seconds, so log a failure only when it changes.
+    _logCheckError(error, context) {
+        const message = error?.message ?? String(error);
+        if (message === this._loggedCheckError)
+            return;
+        this._loggedCheckError = message;
+        logError(error, context);
+    }
+
     async _check() {
         const generation = this._lifecycleGeneration;
         const revision = this._monitoringRevision;
@@ -838,7 +851,7 @@ export default class NetPulseExtension extends Extension {
                 return;
             this._running = false;
             this._lastCheckError = e?.message ?? String(e);
-            logError(e, 'NetPulse check');
+            this._logCheckError(e, 'NetPulse check');
             try { this._render(); }
             catch (renderError) { logError(renderError, 'NetPulse could not render check error'); }
         }
@@ -920,6 +933,7 @@ export default class NetPulseExtension extends Extension {
                 };
             });
             this._lastCheckError = null;
+            this._loggedCheckError = null;
             const previousResults = [...this._networkResults.values()];
             const noActiveInterfaces = updated.length === 1 && updated[0].id === 'no-active-interface';
             const hadActiveInterfaces = previousResults.some(result => result.id !== 'no-active-interface');
@@ -954,7 +968,7 @@ export default class NetPulseExtension extends Extension {
         } catch (e) {
             if (isCurrent() && revision === this._monitoringRevision) {
                 this._lastCheckError = e?.message ?? String(e);
-                logError(e, 'NetPulse connection check failed');
+                this._logCheckError(e, 'NetPulse connection check failed');
                 try { this._render(); }
                 catch (renderError) { logError(renderError, 'NetPulse could not render connection error'); }
             }
@@ -2447,10 +2461,14 @@ export default class NetPulseExtension extends Extension {
             this._speedIndeterminate = false;
             this._speedResult = {...this._speedResult, progress: 1};
             this._updateDock();
-            await new Promise(resolve => GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1500, () => {
-                resolve();
-                return GLib.SOURCE_REMOVE;
-            }));
+            await new Promise(resolve => {
+                const id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1500, () => {
+                    this._speedPause = null;
+                    resolve();
+                    return GLib.SOURCE_REMOVE;
+                });
+                this._speedPause = {id, resolve};
+            });
             if (isCurrent())
                 this._speedResult = {status: 'done', mbps, iface: source.iface, results: measured};
             if (isCurrent())
@@ -2630,6 +2648,11 @@ export default class NetPulseExtension extends Extension {
             this._offlineClockTimer = 0;
         }
         this._clearSpeedProgressTimer();
+        if (this._speedPause) {
+            GLib.source_remove(this._speedPause.id);
+            this._speedPause.resolve();
+            this._speedPause = null;
+        }
         this._stopSpins();
         if (this._timer)
             GLib.source_remove(this._timer);

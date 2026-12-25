@@ -1,6 +1,6 @@
 # Installation
 
-NetPulse supports GNOME Shell 45 and 46. Check your Shell version with:
+NetPulse supports GNOME Shell 45, 46 and 50. Check your Shell version with:
 
 ```sh
 gnome-shell --version

@@ -5,19 +5,20 @@ python3 "$ROOT/scripts/gen_skin.py"
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
 mkdir -p "$STAGE/schemas" "$ROOT/dist"
-cp "$ROOT/metadata.json" "$ROOT/extension.js" "$ROOT/prefs.js" "$ROOT/stylesheet.css" "$STAGE/"
+cp "$ROOT/metadata.json" "$ROOT/extension.js" "$ROOT/prefs.js" "$ROOT/stylesheet.css" "$ROOT/LICENSE" "$STAGE/"
 cp "$ROOT/lib/monitoring.js" "$STAGE/monitoring.js"
 cp "$ROOT/lib/traffic.js" "$STAGE/traffic.js"
 cp "$ROOT/lib/sounds.js" "$STAGE/sounds.js"
 cp "$ROOT/lib/speedhistory.js" "$STAGE/speedhistory.js"
 cp "$ROOT/schemas/org.gnome.shell.extensions.netpulse.gschema.xml" "$STAGE/schemas/"
-gnome-extensions pack --force --extra-source="$STAGE/monitoring.js" --extra-source="$STAGE/traffic.js" --extra-source="$STAGE/sounds.js" --extra-source="$STAGE/speedhistory.js" --out-dir="$ROOT/dist" "$STAGE"
+gnome-extensions pack --force --extra-source="$STAGE/LICENSE" --extra-source="$STAGE/monitoring.js" --extra-source="$STAGE/traffic.js" --extra-source="$STAGE/sounds.js" --extra-source="$STAGE/speedhistory.js" --out-dir="$ROOT/dist" "$STAGE"
 python3 - "$ROOT/dist/netpulse@local.shell-extension.zip" <<'PY'
 from sys import argv
 from zipfile import ZipFile
 
 required = {
     'metadata.json',
+    'LICENSE',
     'extension.js',
     'monitoring.js',
     'traffic.js',

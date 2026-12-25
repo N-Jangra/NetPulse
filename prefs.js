@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-FileCopyrightText: 2026 Nitin Jangra
 import Adw from 'gi://Adw';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -318,7 +320,9 @@ export default class NetPulsePreferences extends ExtensionPreferences {
         pSpeed.add(speedList);
 
         const about = new Adw.PreferencesGroup({title: 'NetPulse', description: this.metadata.description});
-        about.add(new Adw.ActionRow({title: 'Version', subtitle: String(this.metadata.version ?? 'Unknown')}));
+        // extensions.gnome.org sets the version; local installs have none.
+        if (this.metadata.version)
+            about.add(new Adw.ActionRow({title: 'Version', subtitle: String(this.metadata.version)}));
         about.add(new Adw.ActionRow({title: 'GNOME Shell extension', subtitle: 'Network status, latency, traffic, and download estimates.'}));
         const resetRow = new Adw.ActionRow({title: 'Reset all settings to defaults', subtitle: 'Restore every NetPulse preference to its original value.'});
         const resetButton = new Gtk.Button({label: 'Reset…', valign: Gtk.Align.CENTER});

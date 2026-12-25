@@ -68,7 +68,7 @@
     <key name="speed-style" type="s">
       <default>'google'</default>
       <choices><choice value="compact"/><choice value="gauge"/><choice value="google"/></choices>
-      <summary>Speed test result style: compact, Ookla-style dial, or Google-style arc</summary>
+      <summary>Speed test result style: compact, dial, or arc</summary>
     </key>
     <key name="prefs-open-page" type="s"><default>''</default><summary>Settings page to open next (internal)</summary></key>
     <key name="speed-unit" type="s">

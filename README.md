@@ -126,7 +126,7 @@ Notes:
 
 ## Install
 
-Requirements: GNOME Shell 45 or 46, and `curl` and `ping` (standard on Ubuntu). `glib-compile-schemas` is needed only when installing from a source checkout.
+Requirements: GNOME Shell 45, 46 or 50, and `curl` and `ping` (standard on Ubuntu). `glib-compile-schemas` is needed only when installing from a source checkout.
 
 ```sh
 ./scripts/install.sh
@@ -177,4 +177,4 @@ See [test/README.md](test/README.md) for manual GNOME Shell test scenarios. Afte
 
 ## License
 
-See [LICENSE](LICENSE).
+Copyright (C) 2026 Nitin Jangra. NetPulse is free software under the GNU General Public License, version 2 or (at your option) any later version. See [LICENSE](LICENSE).

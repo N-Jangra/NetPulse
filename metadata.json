@@ -1,8 +1,8 @@
 {
   "uuid": "netpulse@local",
   "name": "NetPulse",
-  "description": "Monitor router and internet reachability, latency, and download speed.",
+  "description": "Monitor router and internet reachability, latency, and download speed.\n\nNetwork use: it regularly connects to your router and to an internet host (1.1.1.1 by default) to check reachability. Speed tests run only when you start one and use speed.cloudflare.com, with proof.ovh.net as a download fallback. The internet host and test URLs can be changed in preferences.",
   "settings-schema": "org.gnome.shell.extensions.netpulse",
   "shell-version": ["45", "46", "50"],
-  "version": 5
+  "url": "https://github.com/N-Jangra/NetPulse"
 }

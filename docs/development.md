@@ -65,6 +65,6 @@ For UI behavior, use `npm run shell-smoke` where a compatible headless Shell and
 
 ## Compatibility and release notes
 
-`metadata.json` currently declares GNOME Shell 45 and 46 and extension version 5. Runtime packaging intentionally includes only the entry points, generated stylesheet, module copies, schema source, and metadata; repository docs/tests/scripts are not part of the extension ZIP.
+`metadata.json` currently declares GNOME Shell 45, 46 and 50. It has no `version` key, because extensions.gnome.org sets it. Runtime packaging intentionally includes only the entry points, generated stylesheet, module copies, schema source, metadata, and the licence; repository docs/tests/scripts are not part of the extension ZIP.
 
 When changing persistent settings, update the XML schema, preferences, reset expectations, tests, and the [Preferences reference](preferences.md). When changing data access or retention, update [Data, storage, and privacy](data-and-storage.md) and [Traffic rates and history](traffic-history.md). Keep `stylesheet.css` generated from `stylesheet.base.css` rather than editing the generated output alone.
