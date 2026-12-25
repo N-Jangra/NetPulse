@@ -423,7 +423,7 @@ test('traffic timer and preferences share the optional sampling rule', () => {
 });
 
 test('default-route traffic fallback avoids summing unrelated interfaces', () => {
-    assert.match(extensionSource, /if \(selectedInterfaces === null\)\s+selectedInterfaces = this\._defaultTrafficInterfaces\(\)/);
+    assert.match(extensionSource, /if \(selectedInterfaces === null\)\s+selectedInterfaces = await this\._defaultTrafficInterfaces\(\)/);
     assert.match(extensionSource, /parseProcDefaultRouteInterfaces\([\s\S]*?\/proc\/net\/route[\s\S]*?\/proc\/net\/ipv6_route/);
     assert.match(readmeSource, /limits sampling to the active default-route interfaces/);
 });
@@ -509,7 +509,7 @@ test('history reload keeps the current session data if the CSV read fails', () =
     const loader = extensionSource.slice(start, end);
     assert.match(loader, /let loadedBuckets;/);
     assert.match(loader, /this\._historyBuckets = loadedBuckets/);
-    assert.match(loader, /catch \(error\) \{\s*this\._logHistoryError\(error\);\s*this\._renderTrafficHistory\(\);\s*return;/);
+    assert.match(loader, /catch \(error\) \{\s*this\._historyLoading = false;\s*this\._logHistoryError\(error\);\s*this\._renderTrafficHistory\(\);\s*return;/);
     assert.doesNotMatch(loader, /this\._historyBuckets\.clear\(\)/);
     assert.match(loader, /Gio\.IOErrorEnum\.NOT_FOUND/);
     assert.match(testGuideSource, /make the CSV unreadable and click \*\*Refresh\*\*.*before the next periodic CSV flush/);

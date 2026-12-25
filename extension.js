@@ -110,6 +110,22 @@ function panelChildForActor(box, actor) {
     return child;
 }
 
+// Reads without blocking the Shell. Rejects with the GLib error, e.g. NOT_FOUND.
+function readFileAsync(file) {
+    return new Promise((resolve, reject) => {
+        file.load_contents_async(null, (source, result) => {
+            try {
+                const [, bytes] = source.load_contents_finish(result);
+                resolve(bytes);
+            } catch (error) { reject(error); }
+        });
+    });
+}
+
+async function readProcText(path) {
+    return new TextDecoder().decode(await readFileAsync(Gio.File.new_for_path(path)));
+}
+
 export default class NetPulseExtension extends Extension {
     enable() {
         this._lifecycleGeneration = (this._lifecycleGeneration ?? 0) + 1;
@@ -609,54 +625,71 @@ export default class NetPulseExtension extends Extension {
     // Drives the progress fill and the live dial while a test runs (every 190 ms).
     // Live speed comes from the interface's own byte counters, so it is real.
     _scheduleSpeedProgress() {
-        if (this._speedProgressTimer || this._destroyed || this._speedResult?.status !== 'testing')
+        if (this._speedProgressTimer || this._speedProgressBusy || this._destroyed || this._speedResult?.status !== 'testing')
             return;
         this._speedProgressTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 190, () => {
             this._speedProgressTimer = 0;
-            if (this._destroyed || this._speedResult?.status !== 'testing')
-                return GLib.SOURCE_REMOVE;
-            const now = GLib.get_monotonic_time() / 1e6;
-            const phase = this._speedPhase ?? {name: 'Latency', index: 0, count: 1, iface: '', start: now, duration: 1.5};
-            const frac = Math.min(1, (now - phase.start) / phase.duration);
-            const progress = Math.min(0.98, (phase.index + frac) / phase.count);
-            let target = 0;
-            if (phase.name !== 'Latency') {
-                try {
-                    const [ok, contents] = GLib.file_get_contents('/proc/net/dev');
-                    const all = ok ? parseProcNetDev(new TextDecoder().decode(contents)) : null;
-                    let c = null;
-                    if (all && phase.viaIp) {
-                        c = {rxBytes: 0, txBytes: 0};
-                        for (const [name, counters] of all) {
-                            if (name === 'lo')
-                                continue;
-                            c.rxBytes += Number(counters.rxBytes);
-                            c.txBytes += Number(counters.txBytes);
-                        }
-                    } else if (all) {
-                        c = all.get(phase.iface) ?? null;
-                    }
-                    if (c) {
-                        const bytes = Number(phase.name === 'Upload' ? c.txBytes : c.rxBytes);
-                        if (this._speedLast && this._speedLast.name === phase.name && now > this._speedLast.t)
-                            target = Math.max(0, (bytes - this._speedLast.bytes) * 8 / (now - this._speedLast.t) / 1e6);
-                        else
-                            target = this._dial.mbps ?? 0;
-                        this._speedLast = {name: phase.name, bytes, t: now};
-                    }
-                } catch (_e) { /* keep last value */ }
-            }
-            const shown = this._dial.mbps ?? 0;
-            this._dial = {mbps: shown + (target - shown) * 0.45,
-                phase: phase.name === 'Upload' ? 'upload' : 'download',
-                status: phase.name === 'Latency' ? 'Measuring latency…' : `Testing ${phase.name.toLowerCase()}…`};
-            this._speedResult = {...this._speedResult, progress};
-            this._dialArea?.queue_repaint();
-            this._refreshDialFooter();
-            this._updateDock();
-            this._scheduleSpeedProgress();
+            this._updateSpeedProgress();
             return GLib.SOURCE_REMOVE;
         });
+    }
+
+    async _updateSpeedProgress() {
+        if (this._destroyed || this._speedResult?.status !== 'testing')
+            return;
+        const generation = this._lifecycleGeneration;
+        const now = GLib.get_monotonic_time() / 1e6;
+        const phase = this._speedPhase ?? {name: 'Latency', index: 0, count: 1, iface: '', start: now, duration: 1.5};
+        const frac = Math.min(1, (now - phase.start) / phase.duration);
+        const progress = Math.min(0.98, (phase.index + frac) / phase.count);
+        let target = 0;
+        if (phase.name !== 'Latency') {
+            let all = null;
+            this._speedProgressBusy = true;
+            try {
+                all = parseProcNetDev(await readProcText('/proc/net/dev'));
+            } catch (_e) { /* keep last value */ }
+            // disable() resets the flag itself.
+            if (this._destroyed || generation !== this._lifecycleGeneration)
+                return;
+            this._speedProgressBusy = false;
+            if (this._speedResult?.status !== 'testing')
+                return;
+            // A reading taken for an earlier phase is discarded.
+            if (this._speedPhase && this._speedPhase !== phase)
+                all = null;
+            try {
+                let c = null;
+                if (all && phase.viaIp) {
+                    c = {rxBytes: 0, txBytes: 0};
+                    for (const [name, counters] of all) {
+                        if (name === 'lo')
+                            continue;
+                        c.rxBytes += Number(counters.rxBytes);
+                        c.txBytes += Number(counters.txBytes);
+                    }
+                } else if (all) {
+                    c = all.get(phase.iface) ?? null;
+                }
+                if (c) {
+                    const bytes = Number(phase.name === 'Upload' ? c.txBytes : c.rxBytes);
+                    if (this._speedLast && this._speedLast.name === phase.name && now > this._speedLast.t)
+                        target = Math.max(0, (bytes - this._speedLast.bytes) * 8 / (now - this._speedLast.t) / 1e6);
+                    else
+                        target = this._dial.mbps ?? 0;
+                    this._speedLast = {name: phase.name, bytes, t: now};
+                }
+            } catch (_e) { /* keep last value */ }
+        }
+        const shown = this._dial.mbps ?? 0;
+        this._dial = {mbps: shown + (target - shown) * 0.45,
+            phase: phase.name === 'Upload' ? 'upload' : 'download',
+            status: phase.name === 'Latency' ? 'Measuring latency…' : `Testing ${phase.name.toLowerCase()}…`};
+        this._speedResult = {...this._speedResult, progress};
+        this._dialArea?.queue_repaint();
+        this._refreshDialFooter();
+        this._updateDock();
+        this._scheduleSpeedProgress();
     }
 
     // "enp8s0 · Download (45%)", as in the design.
@@ -1335,6 +1368,7 @@ export default class NetPulseExtension extends Extension {
         this._lastTrafficCounters = null;
         this._lastTrafficSampleAt = 0;
         this._trafficRates = {rxBytesPerSecond: 0, txBytesPerSecond: 0};
+        this._trafficEpoch = (this._trafficEpoch ?? 0) + 1;
         if (!shouldSampleTraffic(this._settings?.get_boolean('traffic-visible'),
             this._settings?.get_boolean('history-enabled'))) {
             this._updateLabel();
@@ -1355,7 +1389,10 @@ export default class NetPulseExtension extends Extension {
         });
     }
 
-    _loadTrafficHistory() {
+    async _loadTrafficHistory() {
+        // A newer load, a clear or disable() makes this one stale.
+        const generation = this._historyLoadGeneration = (this._historyLoadGeneration ?? 0) + 1;
+        this._historyLoading = false;
         if (!this._settings?.get_boolean('history-enabled')) {
             this._renderTrafficHistory();
             return;
@@ -1363,11 +1400,12 @@ export default class NetPulseExtension extends Extension {
         let loadedBuckets;
         // Blocks saving until the existing file has been read successfully.
         this._historyLoadFailed = true;
+        this._historyLoading = true;
         try {
             try {
-                const [ok, bytes] = this._historyFile.load_contents(null);
-                if (!ok)
-                    throw new Error('Could not read saved history');
+                const bytes = await readFileAsync(this._historyFile);
+                if (generation !== this._historyLoadGeneration)
+                    return;
                 const text = new TextDecoder().decode(bytes);
                 const parsed = inspectTrafficHistory(text, Date.now(),
                     this._settings.get_uint('history-retention-days'), this._settings.get_string('history-timezone'));
@@ -1381,16 +1419,20 @@ export default class NetPulseExtension extends Extension {
                     this._settings.set_uint('history-invalid-rows', parsed.invalidRows);
                 }
             } catch (error) {
+                if (generation !== this._historyLoadGeneration)
+                    return;
                 if (error.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND))
                     loadedBuckets = new Map();
                 else
                     throw error;
             }
+            this._historyLoading = false;
             this._historyBuckets = loadedBuckets;
             this._mergeUnsavedHistory();
             this._historyLoadFailed = false;
             this._historyErrorLogged = false;
         } catch (error) {
+            this._historyLoading = false;
             this._logHistoryError(error);
             this._renderTrafficHistory();
             return;
@@ -1413,11 +1455,14 @@ export default class NetPulseExtension extends Extension {
         this._unsavedBuckets = new Map();
     }
 
-    _retryHistoryLoad(timestamp) {
-        if (timestamp - this._lastHistoryRetryAt < 60_000)
+    async _retryHistoryLoad(timestamp) {
+        if (this._historyLoading || timestamp - this._lastHistoryRetryAt < 60_000)
             return;
         this._lastHistoryRetryAt = timestamp;
-        this._loadTrafficHistory();
+        const generation = this._lifecycleGeneration;
+        await this._loadTrafficHistory();
+        if (this._destroyed || generation !== this._lifecycleGeneration || this._historyLoading)
+            return;
         if (this._historyLoadFailed && !this._historyWarned) {
             this._historyWarned = true;
             Main.notify('NetPulse', `Traffic history cannot be read, so it is not being saved: ${this._historyFile.get_path()}`);
@@ -1727,18 +1772,22 @@ export default class NetPulseExtension extends Extension {
         });
     }
 
-    _sampleTraffic() {
+    async _sampleTraffic() {
+        const epoch = this._trafficEpoch;
+        if (this._trafficReadEpoch === epoch)
+            return;
+        this._trafficReadEpoch = epoch;
         try {
-            const [ok, contents] = GLib.file_get_contents('/proc/net/dev');
-            if (!ok)
-                throw new Error('Could not read /proc/net/dev');
-            const counters = parseProcNetDev(new TextDecoder().decode(contents));
+            const contents = await readProcText('/proc/net/dev');
+            let selectedInterfaces = trafficInterfacesForResults([...this._networkResults.values()]);
+            if (selectedInterfaces === null)
+                selectedInterfaces = await this._defaultTrafficInterfaces();
+            // disable() or a settings change happened while reading.
+            if (this._destroyed || epoch !== this._trafficEpoch)
+                return;
+            const counters = parseProcNetDev(contents);
             const now = GLib.get_monotonic_time() / 1e6;
             const elapsedSeconds = this._lastTrafficSampleAt ? now - this._lastTrafficSampleAt : 0;
-            const results = [...this._networkResults.values()];
-            let selectedInterfaces = trafficInterfacesForResults(results);
-            if (selectedInterfaces === null)
-                selectedInterfaces = this._defaultTrafficInterfaces();
             this._trafficRates = calculateTrafficRates(
                 this._lastTrafficCounters, counters,
                 elapsedSeconds,
@@ -1753,21 +1802,15 @@ export default class NetPulseExtension extends Extension {
                 logError(error, 'NetPulse traffic sampling failed');
                 this._trafficReadErrorLogged = true;
             }
+        } finally {
+            if (this._trafficReadEpoch === epoch)
+                this._trafficReadEpoch = null;
         }
     }
 
-    _defaultTrafficInterfaces() {
-        const readRouteFile = path => {
-            try {
-                const [ok, contents] = GLib.file_get_contents(path);
-                return ok ? new TextDecoder().decode(contents) : '';
-            } catch (_error) {
-                return '';
-            }
-        };
-        const interfaces = parseProcDefaultRouteInterfaces(
-            readRouteFile('/proc/net/route'), readRouteFile('/proc/net/ipv6_route'));
-        return interfaces;
+    async _defaultTrafficInterfaces() {
+        return parseProcDefaultRouteInterfaces(...await Promise.all(['/proc/net/route', '/proc/net/ipv6_route']
+            .map(path => readProcText(path).catch(() => ''))));
     }
 
     async _speedTest() {
@@ -1944,7 +1987,7 @@ export default class NetPulseExtension extends Extension {
 
     // Tapping the speed pill asks what to test; choosing starts it at once.
     // Append finished results to ~/.local/share/netpulse/speed-history.jsonl.
-    _saveSpeedHistory(measured) {
+    async _saveSpeedHistory(measured) {
         if (!this._settings.get_boolean('speed-history-enabled'))
             return;
         try {
@@ -1952,9 +1995,8 @@ export default class NetPulseExtension extends Extension {
             const days = this._settings.get_uint('speed-history-retention-days');
             let existing = [];
             try {
-                const [ok, bytes] = file.load_contents(null);
-                if (ok)
-                    existing = parseSpeedHistory(new TextDecoder().decode(bytes), Date.now(), days).entries;
+                const bytes = await readFileAsync(file);
+                existing = parseSpeedHistory(new TextDecoder().decode(bytes), Date.now(), days).entries;
             } catch (_) { /* first run */ }
             const now = Date.now();
             const additions = measured.filter(m => m.down !== null || m.up !== null)
@@ -2328,10 +2370,10 @@ export default class NetPulseExtension extends Extension {
         }
         this._speedProcs = procs;
         const started = GLib.get_monotonic_time();
-        const sentBefore = this._sentBytes(iface);
-        const results = await Promise.all(runs);
+        const finished = Promise.all(runs);
+        const [sentBefore, results] = await Promise.all([this._sentBytes(iface), finished]);
         const elapsed = Math.max((GLib.get_monotonic_time() - started) / 1e6, 0.001);
-        const sentAfter = this._sentBytes(iface);
+        const sentAfter = await this._sentBytes(iface);
         this._speedProcs = null;
         let total = 0;
         let timedOut = false;
@@ -2358,10 +2400,9 @@ export default class NetPulseExtension extends Extension {
         return mbps;
     }
 
-    _sentBytes(iface) {
+    async _sentBytes(iface) {
         try {
-            const [ok, contents] = GLib.file_get_contents('/proc/net/dev');
-            const counters = ok ? parseProcNetDev(new TextDecoder().decode(contents)).get(iface) : null;
+            const counters = parseProcNetDev(await readProcText('/proc/net/dev')).get(iface);
             return counters ? Number(counters.txBytes) : null;
         } catch (_) {
             return null;
@@ -2498,6 +2539,9 @@ export default class NetPulseExtension extends Extension {
             this._historyBuckets = new Map();
             this._unsavedBuckets = new Map();
             this._historyLoadFailed = false;
+            // A load still in flight must not bring the cleared rows back.
+            this._historyLoadGeneration = (this._historyLoadGeneration ?? 0) + 1;
+            this._historyLoading = false;
             if (this._settings.get_boolean('history-enabled')) {
                 try { this._saveTrafficHistory(); }
                 catch (error) { this._logHistoryError(error); }
@@ -2682,6 +2726,39 @@ export default class NetPulseExtension extends Extension {
             p.force_exit();
         this._indicator?.destroy();
         this._indicator = null;
+        this._dialArea = null;
+        this._historySection = null;
+        this._indicatorContent = null;
+        this._indicatorDot = null;
+        this._indicatorLatency = null;
+        this._indicatorText = null;
+        this._measureFill = null;
+        this._pillRx = null;
+        this._pillTx = null;
+        this._speedAction = null;
+        this._speedCap = null;
+        this._speedCapIcon = null;
+        this._speedChoices = null;
+        this._speedIcon = null;
+        this._speedPicker = null;
+        this._speedTitle = null;
+        this._statusSection = null;
+        this._summary = null;
+        this._summaryTime = null;
+        this._summaryTitle = null;
+        this._topRefreshIcon = null;
+        this._trafficLabel = null;
+        this._trafficPill = null;
+        this._trafficPillRxIcon = null;
+        this._trafficPillTxIcon = null;
+        this._speedCard = this._speedItem = this._topItem = null;
+        this._menuOpen = false;
+        this._footDown = this._footUp = null;
+        this._historyLive = null;
+        this._speedProgressBusy = false;
+        this._historyLoadGeneration = (this._historyLoadGeneration ?? 0) + 1;
+        this._historyLoading = false;
+        this._trafficEpoch = (this._trafficEpoch ?? 0) + 1;
         this._settings = null;
         if (this._systemSettings && this._systemSchemeChanged)
             this._systemSettings.disconnect(this._systemSchemeChanged);
