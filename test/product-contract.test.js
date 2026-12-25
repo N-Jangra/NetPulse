@@ -25,9 +25,9 @@ test('one documented command runs the complete automated validation workflow', (
         'gjs -m test/gjs-smoke.js',
         'glib-compile-schemas --strict schemas',
         './scripts/package.sh',
-        'unzip -t dist/netpulse@local.shell-extension.zip',
+        'unzip -t dist/netpulse@n-jangra.github.io.shell-extension.zip',
         'XDG_DATA_HOME="$INSTALL_ROOT" GSETTINGS_BACKEND=memory ./scripts/install.sh',
-        'gnome-extensions install --force "$ROOT/dist/netpulse@local.shell-extension.zip"',
+        'gnome-extensions install --force "$ROOT/dist/netpulse@n-jangra.github.io.shell-extension.zip"',
     ])
         assert.ok(checkScriptSource.includes(command), `check workflow must include ${command}`);
     assert.match(testGuideSource, /npm run check/);

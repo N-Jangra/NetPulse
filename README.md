@@ -130,7 +130,7 @@ Requirements: GNOME Shell 45, 46 or 50, and `curl` and `ping` (standard on Ubunt
 
 ```sh
 ./scripts/install.sh
-gnome-extensions enable netpulse@local
+gnome-extensions enable netpulse@n-jangra.github.io
 ```
 
 Then restart GNOME Shell: on X11 press **Alt+F2**, type `r` and press **Enter**; on Wayland log out and back in.
@@ -139,7 +139,7 @@ To build and install a ZIP instead:
 
 ```sh
 ./scripts/package.sh
-gnome-extensions install --force dist/netpulse@local.shell-extension.zip
+gnome-extensions install --force dist/netpulse@n-jangra.github.io.shell-extension.zip
 ```
 
 See [INSTALL.md](INSTALL.md) for removal and troubleshooting.

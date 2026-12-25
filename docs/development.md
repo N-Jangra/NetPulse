@@ -9,7 +9,7 @@
 | `schemas/*.xml` | GSettings schema source. |
 | `stylesheet.base.css` | Canonical stylesheet source. |
 | `stylesheet.css` | Generated runtime stylesheet; regenerate with `python3 scripts/gen_skin.py`. |
-| `scripts/package.sh` | Creates `dist/netpulse@local.shell-extension.zip`. |
+| `scripts/package.sh` | Creates `dist/netpulse@n-jangra.github.io.shell-extension.zip`. |
 | `scripts/install.sh` | Copies source files and compiles the schema into the user extension directory. |
 | `test/` | Node regression suite, GJS smoke helpers, and manual Shell test guide. |
 | `docs/` | Detailed product and implementation documentation. |
@@ -20,7 +20,7 @@
 
 ```sh
 ./scripts/package.sh
-gnome-extensions install --force dist/netpulse@local.shell-extension.zip
+gnome-extensions install --force dist/netpulse@n-jangra.github.io.shell-extension.zip
 ```
 
 The package script regenerates the stylesheet, stages runtime modules/schema, invokes `gnome-extensions pack`, and verifies required files are in the archive. The full check also verifies ZIP integrity.
@@ -31,12 +31,12 @@ The package script regenerates the stylesheet, stages runtime modules/schema, in
 ./scripts/install.sh
 ```
 
-The direct installer copies runtime files to `${XDG_DATA_HOME:-~/.local/share}/gnome-shell/extensions/netpulse@local` and compiles the schema there. A checkout install and a ZIP install are separate copies; source edits do not update an installed copy automatically.
+The direct installer copies runtime files to `${XDG_DATA_HOME:-~/.local/share}/gnome-shell/extensions/netpulse@n-jangra.github.io` and compiles the schema there. A checkout install and a ZIP install are separate copies; source edits do not update an installed copy automatically.
 
 After install/update, restart or reload GNOME Shell so it loads new code. On X11 use **Alt+F2**, type `r`, press Enter; on Wayland log out and back in. Then enable using Extensions or:
 
 ```sh
-gnome-extensions enable netpulse@local
+gnome-extensions enable netpulse@n-jangra.github.io
 ```
 
 ## Validation commands
@@ -47,7 +47,7 @@ npm run check     # full build, syntax, schema, package, and isolated install ch
 npm run shell-smoke # optional real GNOME Shell UI/layout check
 ```
 
-`npm run check` invokes `scripts/check.sh`; it runs the Node tests, syntax checks for extension/preferences, GJS helper smoke checks, strict GSettings schema compilation, packaging, ZIP integrity, and isolated package/direct installs in temporary data directories. It can replace the generated `dist/netpulse@local.shell-extension.zip` artifact.
+`npm run check` invokes `scripts/check.sh`; it runs the Node tests, syntax checks for extension/preferences, GJS helper smoke checks, strict GSettings schema compilation, packaging, ZIP integrity, and isolated package/direct installs in temporary data directories. It can replace the generated `dist/netpulse@n-jangra.github.io.shell-extension.zip` artifact.
 
 The optional shell smoke test runs a headless Shell in an isolated profile. It checks actual menu sizing, themes, position anchors, loading/speed-test layout, and key interaction state. It does not change the current GNOME profile or make a real speed-test request. Detailed scenarios are in [test/README.md](../test/README.md).
 

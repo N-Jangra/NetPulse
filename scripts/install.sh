@@ -2,7 +2,7 @@
 set -euo pipefail
 ROOT="$(cd -- "$(dirname -- "$0")/.." && pwd)"
 python3 "$ROOT/scripts/gen_skin.py"
-DEST="${XDG_DATA_HOME:-$HOME/.local/share}/gnome-shell/extensions/netpulse@local"
+DEST="${XDG_DATA_HOME:-$HOME/.local/share}/gnome-shell/extensions/netpulse@n-jangra.github.io"
 mkdir -p "$DEST"
 cp "$ROOT/metadata.json" "$ROOT/extension.js" "$ROOT/prefs.js" "$ROOT/stylesheet.css" "$ROOT/LICENSE" "$DEST/"
 cp "$ROOT/lib/monitoring.js" "$DEST/monitoring.js"
@@ -19,4 +19,4 @@ if [[ "${XDG_SESSION_TYPE:-}" == "x11" ]]; then
 else
     echo "Log out and back in once so GNOME Shell discovers/reloads the copied files."
 fi
-echo "Then enable it in Extensions, or run: gnome-extensions enable netpulse@local"
+echo "Then enable it in Extensions, or run: gnome-extensions enable netpulse@n-jangra.github.io"

@@ -8,12 +8,12 @@ Run the complete automated check from the repository root with Node.js 18 or new
 npm run check
 ```
 
-This runs the Node tests, JavaScript syntax checks, GJS helper smoke checks, strict GSettings schema compilation, extension packaging, ZIP integrity validation, and isolated direct and ZIP installs under temporary data/cache directories. It creates or replaces `dist/netpulse@local.shell-extension.zip`; the isolated install checks do not change the current GNOME profile. The ZIP install check first seeds a compiled schema that lacks the latest history-warning key, then confirms the update refreshes it. The Node tests themselves are isolated from GNOME Shell and the network. They cover read-only behavior, the two theme choices, Preferences controls, layout contracts, active-interface filtering, connectivity classification, failure thresholds, outage duration, alert preferences, sound duration, custom sound fallback selection, speed-test HTTP and empty-response errors, Linux byte-counter parsing, rate formatting, and timezone-aware hourly CSV history.
+This runs the Node tests, JavaScript syntax checks, GJS helper smoke checks, strict GSettings schema compilation, extension packaging, ZIP integrity validation, and isolated direct and ZIP installs under temporary data/cache directories. It creates or replaces `dist/netpulse@n-jangra.github.io.shell-extension.zip`; the isolated install checks do not change the current GNOME profile. The ZIP install check first seeds a compiled schema that lacks the latest history-warning key, then confirms the update refreshes it. The Node tests themselves are isolated from GNOME Shell and the network. They cover read-only behavior, the two theme choices, Preferences controls, layout contracts, active-interface filtering, connectivity classification, failure thresholds, outage duration, alert preferences, sound duration, custom sound fallback selection, speed-test HTTP and empty-response errors, Linux byte-counter parsing, rate formatting, and timezone-aware hourly CSV history.
 
 To run only the fast Node regression suite, use `npm test`. To build an updated installable archive without running the full suite, use `./scripts/package.sh`. Install or update that archive with:
 
 ```sh
-gnome-extensions install --force dist/netpulse@local.shell-extension.zip
+gnome-extensions install --force dist/netpulse@n-jangra.github.io.shell-extension.zip
 ```
 
 Then reload GNOME Shell as described below. The individual commands are listed in `scripts/check.sh` if a failure needs to be narrowed down.
@@ -33,7 +33,7 @@ This optional check requires GNOME Shell 45 or 46, `dbus-run-session`, and the G
 Use a test account or save your existing settings first. Install the generated archive with:
 
 ```sh
-gnome-extensions install --force dist/netpulse@local.shell-extension.zip
+gnome-extensions install --force dist/netpulse@n-jangra.github.io.shell-extension.zip
 ```
 
 Restart GNOME Shell (on X11, press **Alt+F2**, enter `r`, and press **Enter**; on Wayland, log out and back in), enable NetPulse, then check the following:

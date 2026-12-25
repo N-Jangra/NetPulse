@@ -12,7 +12,7 @@ cp "$ROOT/lib/sounds.js" "$STAGE/sounds.js"
 cp "$ROOT/lib/speedhistory.js" "$STAGE/speedhistory.js"
 cp "$ROOT/schemas/org.gnome.shell.extensions.netpulse.gschema.xml" "$STAGE/schemas/"
 gnome-extensions pack --force --extra-source="$STAGE/LICENSE" --extra-source="$STAGE/monitoring.js" --extra-source="$STAGE/traffic.js" --extra-source="$STAGE/sounds.js" --extra-source="$STAGE/speedhistory.js" --out-dir="$ROOT/dist" "$STAGE"
-python3 - "$ROOT/dist/netpulse@local.shell-extension.zip" <<'PY'
+python3 - "$ROOT/dist/netpulse@n-jangra.github.io.shell-extension.zip" <<'PY'
 from sys import argv
 from zipfile import ZipFile
 
@@ -33,7 +33,7 @@ with ZipFile(argv[1]) as archive:
 if missing:
     raise SystemExit(f"Extension package is missing required files: {', '.join(sorted(missing))}")
 PY
-echo "Created dist/netpulse@local.shell-extension.zip"
+echo "Created dist/netpulse@n-jangra.github.io.shell-extension.zip"
 if [[ "${XDG_SESSION_TYPE:-}" == "x11" ]]; then
     echo "After installing or updating, restart GNOME Shell to load the package (Alt+F2, type r, press Enter)."
 else

@@ -1,6 +1,6 @@
 # Preferences reference
 
-NetPulse preferences are stored with GSettings schema `org.gnome.shell.extensions.netpulse`. Use the GNOME Extensions application or `gnome-extensions prefs netpulse@local`. Numeric ranges are validated by the schema and preference widgets.
+NetPulse preferences are stored with GSettings schema `org.gnome.shell.extensions.netpulse`. Use the GNOME Extensions application or `gnome-extensions prefs netpulse@n-jangra.github.io`. Numeric ranges are validated by the schema and preference widgets.
 
 ## Look
 

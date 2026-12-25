@@ -37,7 +37,7 @@ import St from 'gi://St';
 export default class NetPulseLayoutSmoke extends Extension {
     enable() {
         this._openTimer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 4, () => {
-            let indicator = Main.panel.statusArea['netpulse@local'];
+            let indicator = Main.panel.statusArea['netpulse@n-jangra.github.io'];
             if (!indicator) {
                 log('NETPULSE_LAYOUT_SMOKE: extension did not load');
                 return GLib.SOURCE_REMOVE;
@@ -46,7 +46,7 @@ export default class NetPulseLayoutSmoke extends Extension {
             log(`NETPULSE_LAYOUT_SMOKE: popup-width=${indicator.menu.box.width}`);
             const extensionPath = GLib.build_filenamev([
                 GLib.get_user_data_dir(), 'gnome-shell', 'extensions',
-                'netpulse@local', 'extension.js',
+                'netpulse@n-jangra.github.io', 'extension.js',
             ]);
             const extension = Extension.lookupByURL(`file://${extensionPath}`);
             if (!extension) {
@@ -157,7 +157,7 @@ export default class NetPulseLayoutSmoke extends Extension {
                 ['before-quick-settings', 'right', 'quickSettings', 0],
             ]) {
                 settings.set_string('indicator-position', placement);
-                indicator = Main.panel.statusArea['netpulse@local'];
+                indicator = Main.panel.statusArea['netpulse@n-jangra.github.io'];
                 const box = boxName === 'left' ? Main.panel._leftBox :
                     boxName === 'center' ? Main.panel._centerBox : Main.panel._rightBox;
                 const children = box.get_children();
@@ -179,7 +179,7 @@ export default class NetPulseLayoutSmoke extends Extension {
                     placementResults.push(placement);
             }
             settings.set_string('indicator-position', originalPosition);
-            indicator = Main.panel.statusArea['netpulse@local'];
+            indicator = Main.panel.statusArea['netpulse@n-jangra.github.io'];
             indicator.menu.open();
             log(`NETPULSE_LAYOUT_SMOKE: panel-placements=${placementResults.join(',')}`);
             this._measureTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1200, () => {
@@ -298,7 +298,7 @@ SHELL_LOG="$QA_ROOT/shell.log"
 set +e
 dbus-run-session -- bash -c '
     set -euo pipefail
-    gsettings set org.gnome.shell enabled-extensions "[\"netpulse@local\",\"netpulse-height-qa@local\"]"
+    gsettings set org.gnome.shell enabled-extensions "[\"netpulse@n-jangra.github.io\",\"netpulse-height-qa@local\"]"
     timeout --signal=TERM --kill-after=2s 15s gnome-shell --headless --wayland --no-x11 --virtual-monitor=1024x768
 ' > "$SHELL_LOG" 2>&1
 SHELL_STATUS=$?
@@ -404,7 +404,7 @@ if [[ -z "$CLOCK_START" || -z "$CLOCK_END" || "$CLOCK_END" -le "$CLOCK_START" ]]
     echo "Offline duration did not advance while the menu was open." >&2
     exit 1
 fi
-if rg -q 'Gjs-ERROR.*(NetPulse|netpulse@local)|JS ERROR.*(NetPulse|netpulse@local)' "$SHELL_LOG"; then
+if rg -q 'Gjs-ERROR.*(NetPulse|netpulse@n-jangra.github.io)|JS ERROR.*(NetPulse|netpulse@n-jangra.github.io)' "$SHELL_LOG"; then
     cat "$SHELL_LOG" >&2
     echo "NetPulse raised a JavaScript error during the Shell layout test." >&2
     exit 1
